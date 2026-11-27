@@ -1,11 +1,15 @@
 import { eulerYXZToMat3, partAABB, type Mat3, type Vec3 } from './math';
 import type {
+  AttackStyle,
+  KeyframeClip,
+  MoveStyle,
   PartMaterial,
   PartShape,
   RigBone,
   RigPart,
   RigPreset,
   RigSpec,
+  RigStyles,
 } from './schema';
 
 /** A concrete part after palette lookup, mirror expansion, and bounds computation. */
@@ -53,7 +57,11 @@ export interface ResolvedRig {
     preset: RigPreset;
     targetHeight: number;
     symmetric: boolean;
+    moveStyle?: MoveStyle;
+    attackStyle?: AttackStyle;
   };
+  styles?: RigStyles;
+  clips?: Record<string, KeyframeClip>;
   palette: Record<string, string>;
   bones: ResolvedBone[];
   parts: ResolvedPart[];
@@ -370,6 +378,8 @@ export function resolveRig(spec: RigSpec): ResolvedRig {
   return {
     version: spec.version,
     meta: { ...spec.meta },
+    ...(spec.styles ? { styles: spec.styles } : {}),
+    ...(spec.clips ? { clips: spec.clips } : {}),
     palette: { ...spec.palette },
     bones: resolvedBones,
     parts: resolvedParts,

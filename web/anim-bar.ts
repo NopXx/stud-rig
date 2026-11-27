@@ -1,6 +1,8 @@
 import {
   ANIM_CLIPS,
   applyPoseToParts,
+  listAttackStyles,
+  listMoveStyles,
   samplePose,
   type AnimClip,
   type PosedPart,
@@ -26,6 +28,8 @@ export interface AnimState {
   timeSec: number;
   selectedBone: string | null;
   manualOverrides: Record<string, Vec3>;
+  moveStyleOverride?: string;
+  attackStyleOverride?: string;
 }
 
 /** Creates initial animation state positioned at `rest` with neutral manual overrides. */
@@ -77,7 +81,10 @@ export function sampleAnimState(
   rig: ResolvedRig,
   state: AnimState,
 ): { pose: RigPose; posedParts: PosedPart[] } {
-  const pose = samplePose(rig, state.clip, state.timeSec, state.manualOverrides);
+  const pose = samplePose(rig, state.clip, state.timeSec, state.manualOverrides, {
+    moveStyle: state.moveStyleOverride,
+    attackStyle: state.attackStyleOverride,
+  });
   const posedParts = applyPoseToParts(rig, pose);
   return { pose, posedParts };
 }
@@ -200,7 +207,32 @@ export function createAnimBar(
   });
   speedField.append(speedLabel, speedSlider, speedValue);
 
-  transportGroup.append(playBtn, resetTimeBtn, timeReadout, speedField);
+  const styleGroup = document.createElement('div');
+  styleGroup.className = 'bone-select-field';
+
+  const moveLabel = document.createElement('label');
+  moveLabel.htmlFor = 'anim-move-style-select';
+  moveLabel.textContent = 'Move';
+  const moveSelect = document.createElement('select');
+  moveSelect.id = 'anim-move-style-select';
+  moveSelect.addEventListener('change', () => {
+    state.moveStyleOverride = moveSelect.value || undefined;
+    emitCurrentPose();
+  });
+
+  const attackLabel = document.createElement('label');
+  attackLabel.htmlFor = 'anim-attack-style-select';
+  attackLabel.textContent = 'Attack';
+  const attackSelect = document.createElement('select');
+  attackSelect.id = 'anim-attack-style-select';
+  attackSelect.addEventListener('change', () => {
+    state.attackStyleOverride = attackSelect.value || undefined;
+    emitCurrentPose();
+  });
+
+  styleGroup.append(moveLabel, moveSelect, attackLabel, attackSelect);
+
+  transportGroup.append(playBtn, resetTimeBtn, timeReadout, speedField, styleGroup);
   topRow.append(clipGroup, transportGroup);
 
   // Bottom row: manual per-bone RX/RY/RZ sliders
@@ -326,6 +358,33 @@ export function createAnimBar(
     refreshAxisSliders();
   };
 
+  const populateStyles = (rig: ResolvedRig | null): void => {
+    const fill = (
+      sel: HTMLSelectElement,
+      styles: string[],
+      rigStyle: string | undefined,
+      fallback: string,
+    ): void => {
+      sel.innerHTML = '';
+      const defOpt = document.createElement('option');
+      defOpt.value = '';
+      defOpt.textContent = `Auto (${rigStyle ?? fallback})`;
+      sel.appendChild(defOpt);
+      for (const s of styles) {
+        const opt = document.createElement('option');
+        opt.value = s;
+        opt.textContent = s;
+        sel.appendChild(opt);
+      }
+      sel.disabled = !rig;
+      sel.value = '';
+    };
+    state.moveStyleOverride = undefined;
+    state.attackStyleOverride = undefined;
+    fill(moveSelect, listMoveStyles(), rig?.meta.moveStyle, 'default');
+    fill(attackSelect, listAttackStyles(), rig?.meta.attackStyle, 'charge');
+  };
+
   const populateBones = (rig: ResolvedRig | null): void => {
     boneSelect.innerHTML = '';
     if (!rig || rig.bones.length === 0) {
@@ -379,6 +438,7 @@ export function createAnimBar(
   return {
     setRig: (rig: ResolvedRig | null) => {
       activeRig = rig;
+      populateStyles(rig);
       populateBones(rig);
       refreshControls();
       emitCurrentPose();

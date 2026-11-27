@@ -70,7 +70,7 @@ Everything below is built from native Roblox `Part` (`Block`) and `WedgePart` (`
 Requires **Node.js >= 20**.
 
 ```bash
-git clone <your-repo-url> stud-rig
+git clone https://github.com/NopXx/stud-rig.git stud-rig
 cd stud-rig
 npm install
 npm run build:web
