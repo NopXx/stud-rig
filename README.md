@@ -9,7 +9,7 @@
   <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-5-3178C6.svg?logo=typescript&logoColor=white" height="20" alt="TypeScript 5" /></a>
   <a href="https://modelcontextprotocol.io/"><img src="https://img.shields.io/badge/MCP-Server-0ea5e9.svg" height="20" alt="MCP Server" /></a>
   <a href="https://threejs.org/"><img src="https://img.shields.io/badge/Three.js-Preview-000000.svg?logo=threedotjs&logoColor=white" height="20" alt="Three.js Preview" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-f59e0b.svg" height="20" alt="License: MIT" /></a>
+  <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-f59e0b.svg" height="20" alt="License: MIT" /></a>
 </p>
 
 <br />
