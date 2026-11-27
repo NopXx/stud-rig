@@ -8,7 +8,7 @@ import {
   partCorners,
 } from '../src/core/math';
 import { mirrorName, resolveRig } from '../src/core/resolve';
-import { createEmptySpec, zRigSpec } from '../src/core/schema';
+import { createEmptySpec, zPartMaterial, zPartShape, zRigSpec } from '../src/core/schema';
 
 describe('resolveRig', () => {
   it('expands mirrored parts and mirrored bones across X=0', () => {
@@ -207,5 +207,34 @@ describe('schema & createEmptySpec', () => {
       expect(resolved.parts).toEqual([]);
       expect(resolved.bounds.min).toEqual([0, 0, 0]);
     }
+  });
+
+  it('validates PartShape, PartMaterial, and resolves default material from studs', () => {
+    expect(zPartShape.options).toEqual(['Block', 'Wedge']);
+    expect(zPartMaterial.options).toEqual(['Plastic', 'SmoothPlastic', 'Neon']);
+    expect(() => zPartShape.parse('block')).toThrow();
+    expect(() => zPartMaterial.parse('plastic')).toThrow();
+
+    const spec = zRigSpec.parse({
+      version: 1,
+      meta: { name: 'MatTest', idea: 'test', preset: 'custom', targetHeight: 2, symmetric: false },
+      palette: { A: '#ffffff' },
+      bones: [{ name: 'Root', parent: null, pivot: [0, 1, 0] }],
+      parts: [
+        { name: 'Studded', bone: 'Root', size: [1, 1, 1], pos: [0, 0.5, 0], color: 'A', studs: true },
+        { name: 'PlainDefault', bone: 'Root', size: [1, 1, 1], pos: [0, 1.5, 0], color: 'A' },
+        { name: 'PlainFalse', bone: 'Root', size: [1, 1, 1], pos: [0, 2.5, 0], color: 'A', studs: false, shape: 'Wedge' },
+        { name: 'Glow', bone: 'Root', size: [1, 1, 1], pos: [0, 3.5, 0], color: 'A', studs: true, material: 'Neon' },
+      ],
+    });
+
+    const rig = resolveRig(spec);
+    const byName = new Map(rig.parts.map((p) => [p.name, p]));
+    expect(byName.get('Studded')!.shape).toBe('Block');
+    expect(byName.get('Studded')!.material).toBe('Plastic');
+    expect(byName.get('PlainDefault')!.material).toBe('SmoothPlastic');
+    expect(byName.get('PlainFalse')!.shape).toBe('Wedge');
+    expect(byName.get('PlainFalse')!.material).toBe('SmoothPlastic');
+    expect(byName.get('Glow')!.material).toBe('Neon');
   });
 });

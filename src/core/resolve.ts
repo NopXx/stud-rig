@@ -185,7 +185,7 @@ function buildResolvedPart(
     color: source.color,
     colorHex,
     shape: source.shape,
-    material: source.material,
+    material: source.material ?? (source.studs ? 'Plastic' : 'SmoothPlastic'),
     studs: source.studs,
     transparency: source.transparency,
     aabb,

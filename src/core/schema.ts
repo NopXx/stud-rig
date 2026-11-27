@@ -10,24 +10,10 @@ export const zVec3 = z.tuple([
 export const zRigPreset = z.enum(['quadruped', 'biped', 'avian', 'custom']);
 export type RigPreset = z.infer<typeof zRigPreset>;
 
-export const zPartShape = z.enum([
-  'block',
-  'wedge',
-  'cylinder',
-  'ball',
-  'cornerWedge',
-]);
+export const zPartShape = z.enum(['Block', 'Wedge']);
 export type PartShape = z.infer<typeof zPartShape>;
 
-export const zPartMaterial = z.enum([
-  'plastic',
-  'smoothPlastic',
-  'neon',
-  'metal',
-  'wood',
-  'glass',
-  'fabric',
-]);
+export const zPartMaterial = z.enum(['Plastic', 'SmoothPlastic', 'Neon']);
 export type PartMaterial = z.infer<typeof zPartMaterial>;
 
 export const zRigBone = z.object({
@@ -49,8 +35,8 @@ export const zRigPart = z.object({
   pos: zVec3,
   rot: zVec3.default([0, 0, 0]),
   color: z.string().min(1),
-  shape: zPartShape.default('block'),
-  material: zPartMaterial.default('plastic'),
+  shape: zPartShape.default('Block'),
+  material: zPartMaterial.optional(),
   studs: z.boolean().default(false),
   transparency: z.number().min(0).max(1).default(0),
   mirror: z.boolean().default(false),
