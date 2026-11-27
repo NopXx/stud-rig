@@ -1,91 +1,103 @@
+<div align="center">
+
 # stud-rig
 
-Lightweight toolkit for authoring, previewing, animating, and exporting **Roblox Style L** (tiered voxel-plush + stud + `Motor6D` rigged) 3D models from a text description and optional reference images.
+**Build, animate, and export Roblox Style L (blocky stud + `Motor6D`) 3D rigs from a prompt — live in your browser.**
 
-- **Idea-first authoring:** Build symmetric or asymmetric rigs via MCP tools or JSON (`RigSpec` v1) with automatic `X = 0` bone/part mirroring.
-- **Roblox-native geometry & joints:** `+Y` up, `-Z` forward, `+X` right, feet grounded at `Y = 0`, `Motor6D` articulation + `Weld` sub-parts (never `WeldConstraint`), and origin `PivotOffset`.
-- **Interactive Three.js Web Preview:** Live WebSocket reload (`fs.watch` + MCP broadcast), **Follow Agent** auto-switching, live build toast, golden highlight flash on newly added/modified parts, procedural tiled stud textures, custom `Wedge` geometry, 5 camera presets (`3/4`, `Front`, `Side`, `Back`, `Top`), toggleable bone pivots, `NodeAnim` playback (`Rest`, `Idle`, `Hop`, `Gallop`, `Attack`, `Stun`), and manual `RX/RY/RZ` joint posing.
-- **Deterministic QA & CPU Snapshots:** Geometric lints (`feet_grounding`, `rig_hierarchy`, `z_fighting`, `floating_part`, `leg_clearance`, `stud_coverage`) and offscreen PNG turnaround/posed renders via `sharp`.
-- **Dual Roblox Exports:** Emits `.rbxmx` XML models and readable `RigBuilder.luau` scripts (standalone Studio-ready or module-backed).
+[![Node.js >= 20](https://img.shields.io/badge/Node.js-%3E%3D20-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![MCP Server](https://img.shields.io/badge/MCP-Server-0ea5e9)](https://modelcontextprotocol.io/)
+[![Three.js](https://img.shields.io/badge/Three.js-Preview-000000?logo=threedotjs&logoColor=white)](https://threejs.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-f59e0b.svg)](LICENSE)
+
+<br />
+
+![stud-rig Interactive 3D Web Preview](docs/images/preview_bunny.png)
+
+*Interactive Three.js Web Preview with live WebSocket reload, Roblox top studs, `NodeAnim` playback, and real-time lint checks.*
+
+</div>
 
 ---
 
-## Setup
+## Showcase
 
-Requires Node.js >= 20.
+Everything below is built from native Roblox `Part` (`Block`) and `WedgePart` (`Wedge`) primitives — no meshes, no local GPU, no external image-generation pipeline required.
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/images/sheet_bunny.png" alt="Butter Bunny 4-view sheet" /><br />
+      <strong>Butter Bunny</strong><br />
+      <sub><code>quadruped</code> · 104 parts · 6 Motor6Ds</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/images/sheet_tortoise.png" alt="Pancake Tortoise 4-view sheet" /><br />
+      <strong>Pancake Tortoise</strong><br />
+      <sub><code>quadruped</code> · 84 parts · 6 Motor6Ds</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/images/sheet_cleaver.png" alt="Harvest Cleaver 4-view sheet" /><br />
+      <strong>Harvest Cleaver</strong><br />
+      <sub><code>weapon</code> · 43 parts · Grip at (0,0,0)</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## Features
+
+- **Idea-First AI Authoring (MCP + Skill):** Describe a creature, weapon, or prop and let an AI agent (Antigravity or Claude Code) build it via structured MCP tools using `RigSpec` v1 with automatic `X = 0` bone/part mirroring (`mirror: true` and `bone.mirrorOf`).
+- **Watch the Agent Build Live:** Open the Web Preview once and enable **Follow Agent** — every `rig_open`, `rig_set`, `rig_patch`, or direct `rig.json` edit triggers a live WebSocket reload, a floating **Live Toast** showing revision + part delta, and a **golden highlight flash** on newly added or edited parts.
+- **Built-In `NodeAnim` Motion Tester:** Scrub and play `Rest`, `Idle`, `Hop`, `Gallop`, `Attack`, and `Stun` clips at 60fps — plus manual `RX / RY / RZ` joint sliders — to verify limb clearance before opening Roblox Studio.
+- **Weapons, Props & 5-Stud Scale Ref:** Dedicated `weapon` preset (root `Handle` at `(0, 0, 0)` with golden grip ring gizmo) and `prop` preset (grounded at `Y = 0`), plus a one-click **`5u Ref`** toggle that places a translucent 5-stud Roblox avatar beside your model.
+- **Deterministic Geometry & Rig Lints:** Automatically catches `z_fighting`, `feet_grounding`, `weapon_grip`, `floating_part`, `leg_clearance` (`< 1.2` studs along Z), and `rig_hierarchy` errors.
+- **Offscreen CPU Snapshots:** Renders 2×2 turnaround sheets and posed animation frames to PNG via `sharp` with zero headless browser dependencies.
+- **Dual Roblox Studio Exports:** Outputs ready-to-insert `.rbxmx` XML files (`Motor6D` + `Weld`, never `WeldConstraint`, `TopSurface = Studs`, origin `PivotOffset`) and readable `RigBuilder.luau` scripts (module-backed or standalone with `ChangeHistoryService` undo).
+
+<div align="center">
+  <img src="docs/images/preview_weapon.png" alt="Harvest Cleaver weapon preset with golden grip ring and 5u Ref avatar" width="88%" /><br />
+  <sub><code>preset: "weapon"</code> showing the golden hand-grip ring at <code>(0, 0, 0)</code> and the 5-stud Roblox avatar scale reference (<code>5u Ref</code>).</sub>
+</div>
+
+---
+
+## Quickstart (60 Seconds)
+
+Requires **Node.js >= 20**.
 
 ```bash
-cd /path/to/stud-rig
+git clone <your-repo-url> stud-rig
+cd stud-rig
 npm install
 npm run build:web
-npm test
-npm run typecheck
 ```
 
-`npm run build:web` compiles `web/` into `dist/web/`, which the preview HTTP/WebSocket server serves automatically.
-
----
-
-## ButterBunnyRig Quickstart
-
-Validate, render, export, and inspect the bundled 104-part reference rig ([`examples/butter_bunny/rig.json`](examples/butter_bunny/rig.json)):
+Try the bundled 104-part reference rig ([`examples/butter_bunny/rig.json`](examples/butter_bunny/rig.json)):
 
 ```bash
-# 1. Validate hierarchy, grounding, z-fighting, and leg clearance
+# Validate geometry, grounding, z-fighting, and leg clearance
 node bin/cli.mjs validate examples/butter_bunny/rig.json
 
-# 2. Render a 2x2 turnaround contact sheet and a posed Gallop frame
+# Render a 2x2 turnaround contact sheet and a posed Gallop frame
 node bin/cli.mjs render examples/butter_bunny/rig.json --view sheet -o .runtime/bunny_sheet.png
 node bin/cli.mjs render examples/butter_bunny/rig.json --view side --clip gallop --t 0.25 -o .runtime/bunny_gallop.png
 
-# 3. Export .rbxmx and RigBuilder .luau (add --standalone for inline Studio execution)
-node bin/cli.mjs export examples/butter_bunny/rig.json --out-dir .runtime/smoke_export
+# Export .rbxmx and RigBuilder .luau (add --standalone for Studio Command Bar / MCP)
+node bin/cli.mjs export examples/butter_bunny/rig.json --out-dir .runtime/export
 
-# 4. Launch the interactive Three.js Web Preview (opens at http://127.0.0.1:5180/?project=ButterBunnyRig)
+# Open the interactive Three.js Web Preview (http://127.0.0.1:5180)
 node bin/cli.mjs preview examples/butter_bunny/rig.json
 ```
 
 ---
 
-## Watching an Agent Build Live
+## MCP Setup (Antigravity & Claude Code)
 
-`stud-rig` is designed so you can watch the 3D model assemble in real time while an AI agent builds it:
+`bin/mcp.mjs` starts an MCP stdio server alongside the live HTTP/WebSocket preview server (default port `5180`, auto-incrementing if busy). All logs write strictly to `stderr`.
 
-1. **Open the preview once:** When the agent calls `rig_open`, it returns a clickable `previewUrl` (e.g. `http://127.0.0.1:5180/?project=pancake_tortoise`), or start the preview manually with `node bin/cli.mjs preview`.
-2. **Keep `Follow Agent` enabled (default ON):** Whenever the agent creates or switches to a new project, the browser automatically switches to that rig while preserving your camera angle on incremental edits.
-3. **Live feedback on every step:**
-   - A **Live Toast** in the top-right corner of the viewport shows the revision, action note, and part delta (e.g. `r00003 · Added toast ears (+14 parts)`).
-   - Newly added or updated parts flash with a **golden outline** for 1.5s so you can immediately see what changed.
-   - `fs.watch` monitors `projects/*/rig.json` and `projects/*/refs/*`, so live updates work whether the agent edits via **MCP**, **CLI**, or direct file writes.
-4. **Test motion & compare references:** While the agent iterates, click `Idle` / `Hop` / `Gallop` / `Attack` / `Stun` to verify limb clearance, or open the **Reference** tab (`Side-by-Side` / `Overlay`) if a concept image was attached with `rig_ref`.
-
-### Typical AI Workflow & Token Tips
-
-- Ask your agent (with the `stud-rig` MCP + `SKILL.md` enabled): *"Build a Style L Pancake Tortoise about 2.8 studs tall using stud-rig."*
-- A full 80–110 part rig in a fresh chat typically uses **~4k–7k output tokens** across 4–6 turns (much lighter than multi-view image-gen/likeness loops).
-- **Keep costs lowest:** start a fresh chat (or `/compact`) per creature/batch, keep `rig_render` at default `size: 512`, and rely on `mirror: true` + `bone.mirrorOf` to avoid authoring left/right sides twice.
-
----
-
-## CLI Usage
-
-```text
-node bin/cli.mjs validate <file.json>
-node bin/cli.mjs render <file.json> [--view sheet] [--clip rest] [--t 0] [--size 512] -o <out.png>
-node bin/cli.mjs export <file.json> [--out-dir exports/] [--standalone]
-node bin/cli.mjs preview [project|file.json] [--port 5180]
-```
-
-- `--view`: `sheet | front | side | back | top | threequarter_front | threequarter_back`
-- `--clip`: `rest | idle | hop | gallop | attack | stun`
-
----
-
-## MCP Registration (Antigravity & Claude Code)
-
-`bin/mcp.mjs` runs an MCP stdio server alongside the live HTTP/WebSocket preview server (default port `5180`, auto-incrementing if busy). All logs go to `stderr` so `stdout` stays clean JSON-RPC.
-
-### Claude Code (`~/.claude.json` or project `.mcp.json`)
+### Claude Code (`~/.claude.json` or `.mcp.json`)
 
 ```json
 {
@@ -101,33 +113,62 @@ node bin/cli.mjs preview [project|file.json] [--port 5180]
 }
 ```
 
-### Antigravity / Generic MCP Client
+### Antigravity / Any MCP Client
 
-Register `command: "node"` with `args: ["/abs/path/to/stud-rig/bin/mcp.mjs"]` and optional environment variables:
+Register `command: "node"` with `args: ["/abs/path/to/stud-rig/bin/mcp.mjs"]`.
 
-- `STUD_RIG_PROJECTS_DIR`: override project workspace root (defaults to `<repo>/projects`).
-- `STUD_RIG_PORT`: preferred preview port (defaults to `5180`; set `0` for ephemeral).
+Optional environment variables:
+- `STUD_RIG_PORT` — preferred preview server port (default `5180`, set `0` for ephemeral).
+- `STUD_RIG_PROJECTS_DIR` — override the project workspace directory (default `<repo>/projects`).
 
-### Skill Discovery
+### AI Skill Discovery
 
-- Canonical AI skill: [`skills/stud-rig/SKILL.md`](skills/stud-rig/SKILL.md)
-- Claude Code symlink: `.claude/skills/stud-rig` -> `../../skills/stud-rig`
+- Canonical modeling skill: [`skills/stud-rig/SKILL.md`](skills/stud-rig/SKILL.md)
+- Claude Code symlink: `.claude/skills/stud-rig` → `../../skills/stud-rig`
+
+Once connected, prompt your agent:
+
+> *"Build a Style L Pancake Tortoise about 2.8 studs tall using stud-rig."*
+
+The agent opens a project, shares the live `previewUrl`, builds incrementally with live notes, renders 4-view + `Gallop` checks, and exports `.rbxmx` + `.luau`.
 
 ### MCP Tools
 
 | Tool | Purpose |
 |---|---|
-| `rig_open` | Create or open `projects/<name>/rig.json` with preset skeleton (`quadruped`, `biped`, `avian`, `weapon`, `prop`, `custom`) |
-| `rig_set` | Replace full `RigSpec`, snapshot `history/rNNNNN.json`, broadcast WS reload, return lints |
-| `rig_patch` | Atomic batch edits (`addPart`, `updatePart`, `deletePart`, `setBone`, `setPalette`, `undo`) |
-| `rig_ref` | Attach (`add`), `remove`, or `list` reference images in `projects/<name>/refs/` |
-| `rig_render` | Return PNG turnaround sheet or single view (optionally posed at `clip` + `t`) |
-| `rig_validate` | Return lint diagnostics, resolved bounds, weld count, and `Motor6D` joint table |
-| `rig_export` | Write `exports/<name>.rbxmx` and `.luau`; optional `include_luau: true` for standalone Luau |
+| `rig_open` | Create or open `projects/<name>/rig.json` (`quadruped`, `biped`, `avian`, `weapon`, `prop`, `custom`) and return `previewUrl` |
+| `rig_set` | Save full `RigSpec`, snapshot `history/rNNNNN.json`, broadcast live reload, return lints |
+| `rig_patch` | Atomic batch edits (`addPart`, `updatePart`, `deletePart`, `setBone`, `setPalette`, `undo`) with live toast `note` |
+| `rig_ref` | Attach (`add`), `remove`, or `list` optional reference images for the Web Preview **Reference** tab |
+| `rig_render` | Render PNG turnaround sheet or single view (optionally posed at `clip` + `t`) |
+| `rig_validate` | Run all geometric & rig lints and return bounds, weld count, and `Motor6D` joints |
+| `rig_export` | Write `exports/<name>.rbxmx` and `.luau` (pass `include_luau: true` for inline standalone Studio script) |
 
 ---
 
-## Architecture Overview
+## CLI Reference
+
+```text
+node bin/cli.mjs validate <file.json>
+node bin/cli.mjs render <file.json> [--view sheet] [--clip rest] [--t 0] [--size 512] -o <out.png>
+node bin/cli.mjs export <file.json> [--out-dir exports/] [--standalone]
+node bin/cli.mjs preview [project|file.json] [--port 5180]
+```
+
+- `--view`: `sheet | front | side | back | top | threequarter_front | threequarter_back`
+- `--clip`: `rest | idle | hop | gallop | attack | stun`
+
+---
+
+## Importing into Roblox Studio
+
+1. **`.rbxmx` file:** Drag-and-drop or use *Model → Insert from File...* on `exports/<name>.rbxmx` into `Workspace`.
+2. **Standalone `.luau`:** Click **Copy .luau** in the Web Preview's **Export** tab (or use `rig_export { include_luau: true }` / `--standalone`) and run it in the Studio Command Bar or via Roblox Studio MCP `execute_luau` (includes inline `RigBuilder` + `ChangeHistoryService` undo).
+3. **Reusable `RigBuilder.luau`:** Drop [`luau/RigBuilder.luau`](luau/RigBuilder.luau) into `ServerStorage.RigBuilder` to share one clean builder module across all non-standalone `.luau` exports.
+
+---
+
+## Architecture
 
 ```text
 stud-rig/
@@ -138,35 +179,31 @@ stud-rig/
 │   ├── core/                # Pure TypeScript shared by Node & browser
 │   │   ├── schema.ts        # Zod RigSpec v1 + preset bone templates
 │   │   ├── math.ts          # Vec3, row-major Mat3, YXZ Euler, part AABB
-│   │   ├── resolve.ts       # Mirror expansion across X=0, primary parts, bounds
-│   │   ├── lints.ts         # Hierarchy, grounding, z-fighting, floating, leg clearance
-│   │   ├── anim.ts          # NodeAnim clips (rest, idle, hop, gallop, attack, stun) + FK
-│   │   ├── raster.ts        # CPU z-buffered PNG renderer via sharp
-│   │   └── export/
-│   │       ├── common.ts    # Topological bone plan, Weld/Motor6D edge extraction, CFrame math
-│   │       ├── rbxmx.ts     # Roblox XML (.rbxmx) exporter
-│   │       └── luau.ts      # Readable RigBuilder Luau exporter (module & standalone)
-│   └── server/
-│       ├── store.ts         # Atomic persistence, numbered history/undo, refs, exports
-│       ├── http.ts          # REST API (/api/projects, /api/project/:name, /ref, /export) + WS + static dist/web/
-│       └── mcp.ts           # MCP tool registrations
-├── web/                     # Vite + Three.js 3D Preview UI
-│   ├── index.html & style.css
-│   ├── viewport.ts          # Three.js scene, procedural CanvasTexture studs, Block/Wedge, OrbitControls, bone gizmos
-│   ├── anim-bar.ts          # Clip selector, Play/Pause, speed, per-bone RX/RY/RZ sliders
-│   ├── panels.ts            # Checks (lintRig + stats), Outliner tree, Reference overlay/side-by-side, Export
-│   └── main.ts              # Project fetching, query selection, WebSocket live reload
-├── luau/
-│   └── RigBuilder.luau      # Reusable Roblox Studio ModuleScript + RigBuilder.validate()
-├── skills/stud-rig/SKILL.md # Style L modeling workflow for AI agents
-├── examples/butter_bunny/   # Reference 104-part Style L creature rig
-└── tests/                   # Vitest unit & integration suite
+│   │   ├── resolve.ts       # X=0 mirror expansion, primary parts, bounds
+│   │   ├── lints.ts         # Hierarchy, grounding, weapon grip, z-fighting, clearance
+│   │   ├── anim.ts          # NodeAnim pose solver (6 clips) + hierarchical FK
+│   │   ├── raster.ts        # Offscreen CPU z-buffered PNG renderer via sharp
+│   │   └── export/          # .rbxmx XML & RigBuilder Luau exporters
+│   └── server/              # Store (history/undo/refs), HTTP/WS + fs.watch, MCP server
+├── web/                     # Vite + Three.js 3D Preview UI (Follow Agent, 5u Ref, Grip Ring)
+├── luau/RigBuilder.luau     # Reusable Roblox Studio ModuleScript + validate()
+├── skills/stud-rig/SKILL.md # AI agent modeling guide
+├── examples/butter_bunny/   # Bundled 104-part Style L creature rig
+└── tests/                   # Vitest unit & integration test suite
 ```
 
 ---
 
-## Importing Exports into Roblox Studio
+## Development
 
-1. **`.rbxmx` file:** Drag-and-drop or *Model -> Insert from File...* `exports/<name>.rbxmx` into `Workspace`.
-2. **Standalone `.luau`:** Click **Copy .luau** in the Web Preview's Export tab (or pass `include_luau: true` in `rig_export` / `--standalone` in CLI) and run in Studio Command Bar or via Roblox Studio MCP `execute_luau` (includes inline `RigBuilder` + `ChangeHistoryService` undo support).
-3. **Module-backed `.luau`:** Place [`luau/RigBuilder.luau`](luau/RigBuilder.luau) in `ServerStorage.RigBuilder` and run non-standalone `.luau` exports cleanly across multiple rigs.
+```bash
+npm test          # Run all Vitest suites
+npm run typecheck # Strict TypeScript check across src/, web/, and tests/
+npm run build:web # Build Three.js preview UI into dist/web/
+```
+
+---
+
+## License
+
+[MIT](LICENSE). Not affiliated with Roblox Corporation.

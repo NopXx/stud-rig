@@ -36,7 +36,7 @@ node bin/cli.mjs preview examples/butter_bunny/rig.json
 
 ## MCP Registration & AI Skill
 
-- Register stdio MCP command: `node /Users/nopxx/Desktop/vibe-code/stud-rig/bin/mcp.mjs` (optional env `STUD_RIG_PORT`, `STUD_RIG_PROJECTS_DIR`).
+- Register stdio MCP command: `node /abs/path/to/stud-rig/bin/mcp.mjs` (optional env `STUD_RIG_PORT`, `STUD_RIG_PROJECTS_DIR`).
 - Modeling skill: `skills/stud-rig/SKILL.md` (symlinked at `.claude/skills/stud-rig`).
 
 ## ButterBunnyRig Quickstart
