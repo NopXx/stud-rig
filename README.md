@@ -4,7 +4,7 @@ Lightweight toolkit for authoring, previewing, animating, and exporting **Roblox
 
 - **Idea-first authoring:** Build symmetric or asymmetric rigs via MCP tools or JSON (`RigSpec` v1) with automatic `X = 0` bone/part mirroring.
 - **Roblox-native geometry & joints:** `+Y` up, `-Z` forward, `+X` right, feet grounded at `Y = 0`, `Motor6D` articulation + `Weld` sub-parts (never `WeldConstraint`), and origin `PivotOffset`.
-- **Interactive Three.js Web Preview:** Live WebSocket reload, procedural tiled stud textures, custom `Wedge` geometry, 5 camera presets (`3/4`, `Front`, `Side`, `Back`, `Top`), toggleable bone pivots, `NodeAnim` playback (`Rest`, `Idle`, `Hop`, `Gallop`, `Attack`, `Stun`), and manual `RX/RY/RZ` joint posing.
+- **Interactive Three.js Web Preview:** Live WebSocket reload (`fs.watch` + MCP broadcast), **Follow Agent** auto-switching, live build toast, golden highlight flash on newly added/modified parts, procedural tiled stud textures, custom `Wedge` geometry, 5 camera presets (`3/4`, `Front`, `Side`, `Back`, `Top`), toggleable bone pivots, `NodeAnim` playback (`Rest`, `Idle`, `Hop`, `Gallop`, `Attack`, `Stun`), and manual `RX/RY/RZ` joint posing.
 - **Deterministic QA & CPU Snapshots:** Geometric lints (`feet_grounding`, `rig_hierarchy`, `z_fighting`, `floating_part`, `leg_clearance`, `stud_coverage`) and offscreen PNG turnaround/posed renders via `sharp`.
 - **Dual Roblox Exports:** Emits `.rbxmx` XML models and readable `RigBuilder.luau` scripts (standalone Studio-ready or module-backed).
 
@@ -44,6 +44,26 @@ node bin/cli.mjs export examples/butter_bunny/rig.json --out-dir .runtime/smoke_
 # 4. Launch the interactive Three.js Web Preview (opens at http://127.0.0.1:5180/?project=ButterBunnyRig)
 node bin/cli.mjs preview examples/butter_bunny/rig.json
 ```
+
+---
+
+## Watching an Agent Build Live
+
+`stud-rig` is designed so you can watch the 3D model assemble in real time while an AI agent builds it:
+
+1. **Open the preview once:** When the agent calls `rig_open`, it returns a clickable `previewUrl` (e.g. `http://127.0.0.1:5180/?project=pancake_tortoise`), or start the preview manually with `node bin/cli.mjs preview`.
+2. **Keep `Follow Agent` enabled (default ON):** Whenever the agent creates or switches to a new project, the browser automatically switches to that rig while preserving your camera angle on incremental edits.
+3. **Live feedback on every step:**
+   - A **Live Toast** in the top-right corner of the viewport shows the revision, action note, and part delta (e.g. `r00003 · Added toast ears (+14 parts)`).
+   - Newly added or updated parts flash with a **golden outline** for 1.5s so you can immediately see what changed.
+   - `fs.watch` monitors `projects/*/rig.json` and `projects/*/refs/*`, so live updates work whether the agent edits via **MCP**, **CLI**, or direct file writes.
+4. **Test motion & compare references:** While the agent iterates, click `Idle` / `Hop` / `Gallop` / `Attack` / `Stun` to verify limb clearance, or open the **Reference** tab (`Side-by-Side` / `Overlay`) if a concept image was attached with `rig_ref`.
+
+### Typical AI Workflow & Token Tips
+
+- Ask your agent (with the `stud-rig` MCP + `SKILL.md` enabled): *"Build a Style L Pancake Tortoise about 2.8 studs tall using stud-rig."*
+- A full 80–110 part rig in a fresh chat typically uses **~4k–7k output tokens** across 4–6 turns (much lighter than multi-view image-gen/likeness loops).
+- **Keep costs lowest:** start a fresh chat (or `/compact`) per creature/batch, keep `rig_render` at default `size: 512`, and rely on `mirror: true` + `bone.mirrorOf` to avoid authoring left/right sides twice.
 
 ---
 

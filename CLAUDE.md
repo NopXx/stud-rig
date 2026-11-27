@@ -26,12 +26,13 @@ node bin/cli.mjs preview examples/butter_bunny/rig.json
 - **Joint Contract:** `export/common.ts` builds `Weld` edges within each bone (to `bone.primaryPart`) and `Motor6D` edges between parent/child bones (mapping preset `Head` -> `HeadJoint`, `Tail` -> `TailJoint`, `WingL/R` -> `WingJointL/R`). Never emit `WeldConstraint`.
 - **Server & Storage (`src/server/`):**
   - `store.ts` manages `projects/<name>/` (`rig.json`, numbered `history/rNNNNN.json`, `refs/`, `exports/`).
-  - `http.ts` serves `dist/web/` + REST `/api/projects`, `/api/project/:name`, `/api/project/:name/ref/:file`, `/api/project/:name/export/:fmt` + WebSocket `{ type: 'project_updated', project, timestamp }`.
-  - `mcp.ts` exposes `rig_open`, `rig_set`, `rig_patch`, `rig_ref`, `rig_render`, `rig_validate`, `rig_export`. Never log to `stdout` in MCP mode (`stderr` only).
+  - `http.ts` serves `dist/web/` + REST `/api/projects`, `/api/project/:name`, `/api/project/:name/ref/:file`, `/api/project/:name/export/:fmt` + WebSocket `{ type: 'project_updated', project, action?, revision?, note?, changedParts?, timestamp }` + debounced `fs.watch` on `projects/` (with duplicate suppression after explicit MCP broadcasts).
+  - `mcp.ts` exposes `rig_open` (returns `previewUrl` with `?project=<name>`), `rig_set`, `rig_patch`, `rig_ref`, `rig_render`, `rig_validate`, `rig_export`. Never log to `stdout` in MCP mode (`stderr` only).
 - **Web UI (`web/`):** Built by `vite.config.ts` (`root: 'web'`, `outDir: '../dist/web'`).
-  - `viewport.ts` creates procedural `CanvasTexture` studs (`size.x × size.z`), `BoxGeometry`, custom `Wedge` `BufferGeometry`, `OrbitControls`, camera presets (`3/4`, `front`, `side`, `back`, `top`), `Y = 0` grid, `-Z` front arrow, and toggleable bone pivot spheres.
+  - `viewport.ts` creates procedural `CanvasTexture` studs (`size.x × size.z`), `BoxGeometry`, custom `Wedge` `BufferGeometry`, `OrbitControls`, camera presets (`3/4`, `front`, `side`, `back`, `top`), `Y = 0` grid, `-Z` front arrow, toggleable bone pivot spheres, and `flashParts()` golden highlight outlines on live edits.
   - `anim-bar.ts` drives `samplePose` + `applyPoseToParts` at 60fps across all 6 `ANIM_CLIPS` plus per-bone manual `RX/RY/RZ` sliders.
   - `panels.ts` provides `Checks` (`lintRig` + stats), `Outliner`, `Reference` (side-by-side & opacity overlay), and `Export` (`.rbxmx` download / `.luau` copy).
+  - `main.ts` handles WebSocket live reload, `Follow Agent` auto-switching (`decideWsAction`), `diffChangedParts`, and the floating `live-toast` activity banner.
 
 ## MCP Registration & AI Skill
 
