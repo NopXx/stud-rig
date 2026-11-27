@@ -288,6 +288,7 @@ describe('web/panels and web/main helpers', () => {
       expect(html).toContain(`data-cam-preset="${preset}"`);
     }
     expect(html).toContain('id="bones-toggle-btn"');
+    expect(html).toContain('id="scale-ref-btn"');
     expect(html).toContain('id="follow-agent-btn"');
     expect(html).toContain('id="live-toast"');
     expect(html).toContain('id="anim-bar-host"');

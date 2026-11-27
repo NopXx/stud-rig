@@ -117,7 +117,7 @@ Register `command: "node"` with `args: ["/abs/path/to/stud-rig/bin/mcp.mjs"]` an
 
 | Tool | Purpose |
 |---|---|
-| `rig_open` | Create or open `projects/<name>/rig.json` with preset skeleton (`quadruped`, `biped`, `avian`, `custom`) |
+| `rig_open` | Create or open `projects/<name>/rig.json` with preset skeleton (`quadruped`, `biped`, `avian`, `weapon`, `prop`, `custom`) |
 | `rig_set` | Replace full `RigSpec`, snapshot `history/rNNNNN.json`, broadcast WS reload, return lints |
 | `rig_patch` | Atomic batch edits (`addPart`, `updatePart`, `deletePart`, `setBone`, `setPalette`, `undo`) |
 | `rig_ref` | Attach (`add`), `remove`, or `list` reference images in `projects/<name>/refs/` |

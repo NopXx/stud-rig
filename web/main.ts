@@ -129,6 +129,7 @@ function boot(): void {
   const refSideCaption = document.getElementById('ref-side-caption') as HTMLElement;
 
   const bonesToggleBtn = document.getElementById('bones-toggle-btn') as HTMLButtonElement;
+  const scaleRefBtn = document.getElementById('scale-ref-btn') as HTMLButtonElement | null;
   const animBarHost = document.getElementById('anim-bar-host') as HTMLElement;
   const panelsHost = document.getElementById('panels-host') as HTMLElement;
 
@@ -136,6 +137,7 @@ function boot(): void {
   let lastResolved: ResolvedRig | null = null;
   let followAgent = true;
   let showBones = false;
+  let showScaleRef = false;
   let loadSeq = 0;
   let toastTimer: number | null = null;
 
@@ -231,6 +233,14 @@ function boot(): void {
     bonesToggleBtn.setAttribute('aria-pressed', String(showBones));
     viewport.setShowBones(showBones);
   });
+
+  if (scaleRefBtn) {
+    scaleRefBtn.addEventListener('click', () => {
+      showScaleRef = !showScaleRef;
+      scaleRefBtn.setAttribute('aria-pressed', String(showScaleRef));
+      viewport.setShowScaleRef(showScaleRef);
+    });
+  }
 
   const populateProjectSelect = (projects: ProjectSummary[]): void => {
     projectSelect.innerHTML = '';

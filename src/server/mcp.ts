@@ -115,7 +115,7 @@ export async function startMcpServer(): Promise<void> {
       inputSchema: {
         name: z.string().min(1).describe('Project directory/identifier (e.g. "butter_bunny")'),
         idea: z.string().optional().describe('Short creature/model description'),
-        preset: zRigPreset.optional().describe('Skeleton preset: quadruped | biped | avian | custom'),
+        preset: zRigPreset.optional().describe('Skeleton preset: quadruped | biped | avian | weapon | prop | custom'),
         targetHeight: z.number().positive().finite().optional().describe('Target height in studs'),
         symmetric: z.boolean().optional().describe('Whether to create mirrored L/R bones'),
       },

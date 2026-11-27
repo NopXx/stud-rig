@@ -339,6 +339,84 @@ function createFrontIndicatorGroup(): {
   };
 }
 
+function createScaleRefGroup(): { group: THREE.Group; dispose: () => void } {
+  const group = new THREE.Group();
+  const disposables: Array<{ dispose: () => void }> = [];
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0x64748b,
+    roughness: 0.7,
+    transparent: true,
+    opacity: 0.34,
+    depthWrite: false,
+  });
+  const edgeMat = new THREE.LineBasicMaterial({
+    color: 0x94a3b8,
+    transparent: true,
+    opacity: 0.6,
+  });
+  disposables.push(mat, edgeMat);
+
+  // Classic 5-stud R6 Roblox avatar silhouette (feet at Y=0, head top at Y=5.0)
+  const blocks: Array<{ size: [number, number, number]; pos: [number, number, number] }> = [
+    { size: [0.95, 2.0, 0.95], pos: [-0.5, 1.0, 0] }, // Left leg
+    { size: [0.95, 2.0, 0.95], pos: [0.5, 1.0, 0] }, // Right leg
+    { size: [2.0, 2.0, 1.0], pos: [0, 3.0, 0] }, // Torso
+    { size: [0.95, 2.0, 0.95], pos: [-1.5, 3.0, 0] }, // Left arm
+    { size: [0.95, 2.0, 0.95], pos: [1.5, 3.0, 0] }, // Right arm
+    { size: [1.1, 1.0, 1.1], pos: [0, 4.5, 0] }, // Head (top = 5.0 studs)
+  ];
+
+  for (const b of blocks) {
+    const geom = new THREE.BoxGeometry(b.size[0], b.size[1], b.size[2]);
+    const mesh = new THREE.Mesh(geom, mat);
+    mesh.position.set(b.pos[0], b.pos[1], b.pos[2]);
+    const edges = new THREE.EdgesGeometry(geom);
+    mesh.add(new THREE.LineSegments(edges, edgeMat));
+    group.add(mesh);
+    disposables.push(geom, edges);
+  }
+
+  group.visible = false;
+  return {
+    group,
+    dispose: () => {
+      for (const d of disposables) d.dispose();
+    },
+  };
+}
+
+function createGripMarkerGroup(): { group: THREE.Group; dispose: () => void } {
+  const group = new THREE.Group();
+  const ringGeom = new THREE.TorusGeometry(0.32, 0.03, 12, 28);
+  ringGeom.rotateX(Math.PI / 2);
+  const ringMat = new THREE.MeshBasicMaterial({
+    color: 0xf59e0b,
+    depthTest: false,
+    transparent: true,
+    opacity: 0.9,
+  });
+  const ring = new THREE.Mesh(ringGeom, ringMat);
+  ring.renderOrder = 11;
+  group.add(ring);
+
+  const dotGeom = new THREE.SphereGeometry(0.06, 12, 10);
+  const dotMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, depthTest: false });
+  const dot = new THREE.Mesh(dotGeom, dotMat);
+  dot.renderOrder = 12;
+  group.add(dot);
+
+  group.visible = false;
+  return {
+    group,
+    dispose: () => {
+      ringGeom.dispose();
+      ringMat.dispose();
+      dotGeom.dispose();
+      dotMat.dispose();
+    },
+  };
+}
+
 export interface ViewportCallbacks {
   onSelectPart?: (partName: string | null, boneName: string | null) => void;
 }
@@ -349,6 +427,7 @@ export interface ViewportController {
   flashParts: (partNames: string[], durationMs?: number) => void;
   setCameraPreset: (preset: CameraPreset) => void;
   setShowBones: (show: boolean) => void;
+  setShowScaleRef: (show: boolean) => void;
   setSelectedPart: (partName: string | null) => void;
   setSelectedBone: (boneName: string | null) => void;
   resize: () => void;
@@ -393,11 +472,18 @@ export function createViewport(
   fillLight.position.set(-5, 4, 7);
   scene.add(fillLight);
 
-  // Y = 0 grid & -Z front indicator
+  // Y = 0 grid, -Z front indicator, optional 5-stud Roblox scale ref, and weapon grip marker
   let gridHelper: THREE.GridHelper | null = null;
   const frontIndicator = createFrontIndicatorGroup();
   frontIndicator.group.position.set(0, 0, -2.4);
   scene.add(frontIndicator.group);
+
+  const scaleRef = createScaleRefGroup();
+  scaleRef.group.position.set(-3.2, 0, 0);
+  scene.add(scaleRef.group);
+
+  const gripMarker = createGripMarkerGroup();
+  scene.add(gripMarker.group);
 
   const colorSchemeMql = window.matchMedia('(prefers-color-scheme: dark)');
   const applyThemeColors = (isDark: boolean): void => {
@@ -654,6 +740,9 @@ export function createViewport(
 
     const frontZ = Math.min(-1.8, rig.bounds.min[2] - 0.75);
     frontIndicator.group.position.set(0, 0, frontZ);
+    const scaleX = Math.min(-2.8, rig.bounds.min[0] - 2.2);
+    scaleRef.group.position.set(scaleX, 0, 0);
+    gripMarker.group.visible = rig.meta.preset === 'weapon';
 
     refreshSelectionHighlight();
     if (!opts.preserveCamera) {
@@ -765,6 +854,9 @@ export function createViewport(
     setShowBones: (show: boolean) => {
       bonesGroup.visible = show;
     },
+    setShowScaleRef: (show: boolean) => {
+      scaleRef.group.visible = show;
+    },
     setSelectedPart: (partName: string | null) => {
       selectedPartName = partName;
       if (partName) {
@@ -793,6 +885,8 @@ export function createViewport(
       }
       studTextureCache.clear();
       frontIndicator.dispose();
+      scaleRef.dispose();
+      gripMarker.dispose();
       if (gridHelper) gridHelper.dispose();
       outlineMat.dispose();
       flashOutlineMat.dispose();

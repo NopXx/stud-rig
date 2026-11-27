@@ -294,4 +294,39 @@ describe('lintRig', () => {
     expect(badBoneReport.ok).toBe(false);
     expect(badBoneReport.issues.some((i) => i.code === 'rig_hierarchy' && i.severity === 'error')).toBe(true);
   });
+
+  it('supports weapon preset (skips feet_grounding, checks weapon_grip) and prop preset (enforces grounding)', () => {
+    const weapon = zRigSpec.parse({
+      version: 1,
+      meta: { name: 'Cleaver', idea: 'Chef cleaver', preset: 'weapon', targetHeight: 3, symmetric: true },
+      palette: { WOOD: '#7a4b2a', STEEL: '#cfd8e3' },
+      bones: [{ name: 'Handle', parent: null, pivot: [0, 0, 0] }],
+      parts: [
+        { name: 'Handle', bone: 'Handle', size: [0.24, 1.0, 0.24], pos: [0, 0, 0], color: 'WOOD' },
+        { name: 'Blade', bone: 'Handle', size: [0.1, 1.8, 0.7], pos: [0, 1.38, -0.15], color: 'STEEL', studs: true },
+      ],
+    });
+    const weaponReport = lintRig(weapon);
+    expect(weaponReport.ok).toBe(true);
+    expect(weaponReport.errors).toBe(0);
+    expect(weaponReport.issues.some((i) => i.code === 'feet_grounding')).toBe(false);
+    expect(weaponReport.issues.some((i) => i.code === 'weapon_grip' && i.severity === 'info')).toBe(true);
+
+    // Off-origin weapon pivot emits warning
+    const offOriginWeapon = { ...weapon, bones: [{ name: 'Handle', parent: null, pivot: [0, 0.8, 0] as [number, number, number] }] };
+    const offReport = lintRig(offOriginWeapon);
+    expect(offReport.issues.some((i) => i.code === 'weapon_grip' && i.severity === 'warning')).toBe(true);
+
+    // Prop preset enforces feet_grounding
+    const prop = zRigSpec.parse({
+      version: 1,
+      meta: { name: 'CookingPot', idea: 'Camp pot', preset: 'prop', targetHeight: 2, symmetric: true },
+      palette: { IRON: '#3b3f46' },
+      bones: [{ name: 'Body', parent: null, pivot: [0, 1, 0] }],
+      parts: [{ name: 'Pot', bone: 'Body', size: [2, 1.6, 2], pos: [0, 1.2, 0], color: 'IRON', studs: true }],
+    });
+    const propReport = lintRig(prop);
+    expect(propReport.ok).toBe(false);
+    expect(propReport.issues.some((i) => i.code === 'feet_grounding' && i.severity === 'error')).toBe(true);
+  });
 });

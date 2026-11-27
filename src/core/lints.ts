@@ -9,6 +9,7 @@ export type LintSeverity = 'error' | 'warning' | 'info';
 export type LintCode =
   | 'rig_hierarchy'
   | 'feet_grounding'
+  | 'weapon_grip'
   | 'z_fighting'
   | 'floating_part'
   | 'leg_clearance'
@@ -323,6 +324,27 @@ function validateHierarchy(spec: RigSpec, issues: LintIssue[]): void {
   }
 }
 
+function checkWeaponGrip(rig: ResolvedRig, issues: LintIssue[]): void {
+  const root = rig.bones.find((b) => b.parent === null);
+  if (!root) return;
+  const dist = Math.hypot(root.pivot[0], root.pivot[1], root.pivot[2]);
+  if (dist <= FEET_GROUNDING_TOLERANCE) {
+    issues.push({
+      code: 'weapon_grip',
+      severity: 'info',
+      message: `Weapon grip pivot "${root.name}" is centered at origin (0, 0, 0) for hand attachment.`,
+      bones: [root.name],
+    });
+  } else {
+    issues.push({
+      code: 'weapon_grip',
+      severity: 'warning',
+      message: `Weapon root bone "${root.name}" pivot is at (${root.pivot.map((v) => v.toFixed(2)).join(', ')}); place it at (0, 0, 0) so the hand grip aligns cleanly.`,
+      bones: [root.name],
+    });
+  }
+}
+
 function checkFeetGrounding(rig: ResolvedRig, issues: LintIssue[]): void {
   if (rig.parts.length === 0) return;
   const minY = rig.bounds.min[1];
@@ -550,7 +572,11 @@ export function lintRig(spec: RigSpec, resolved?: ResolvedRig): LintReport {
     return buildReport(issues);
   }
 
-  checkFeetGrounding(rig, issues);
+  if (spec.meta.preset === 'weapon') {
+    checkWeaponGrip(rig, issues);
+  } else {
+    checkFeetGrounding(rig, issues);
+  }
   checkZFighting(rig, issues);
   checkFloatingParts(rig, issues);
   checkLegClearance(rig, issues);
