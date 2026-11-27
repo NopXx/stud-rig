@@ -4,11 +4,13 @@
 
 **Build, animate, and export Roblox Style L (blocky stud + `Motor6D`) 3D rigs from a prompt — live in your browser.**
 
-[![Node.js >= 20](https://img.shields.io/badge/Node.js-%3E%3D20-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![MCP Server](https://img.shields.io/badge/MCP-Server-0ea5e9)](https://modelcontextprotocol.io/)
-[![Three.js](https://img.shields.io/badge/Three.js-Preview-000000?logo=threedotjs&logoColor=white)](https://threejs.org/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-f59e0b.svg)](LICENSE)
+<p align="center">
+  <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-%3E%3D20-339933.svg?logo=node.js&logoColor=white" height="20" alt="Node.js >= 20" /></a>
+  <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-5-3178C6.svg?logo=typescript&logoColor=white" height="20" alt="TypeScript 5" /></a>
+  <a href="https://modelcontextprotocol.io/"><img src="https://img.shields.io/badge/MCP-Server-0ea5e9.svg" height="20" alt="MCP Server" /></a>
+  <a href="https://threejs.org/"><img src="https://img.shields.io/badge/Three.js-Preview-000000.svg?logo=threedotjs&logoColor=white" height="20" alt="Three.js Preview" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-f59e0b.svg" height="20" alt="License: MIT" /></a>
+</p>
 
 <br />
 
