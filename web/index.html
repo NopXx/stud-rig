@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>stud-rig Preview</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div id="live-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand-wrap">
+          <h1 class="brand-title">stud-rig</h1>
+          <span id="rig-subtitle" class="rig-subtitle">Loading projects...</span>
+        </div>
+
+        <div class="topbar-controls">
+          <div class="project-picker">
+            <label for="project-select">Project</label>
+            <select id="project-select" disabled>
+              <option value="">Loading...</option>
+            </select>
+          </div>
+          <button type="button" id="refresh-projects-btn" class="btn btn-ghost">Refresh</button>
+          <span id="ws-status" class="ws-pill" data-state="connecting" title="Live reload connection">
+            Connecting
+          </span>
+        </div>
+      </header>
+
+      <div class="workspace">
+        <main class="stage-column">
+          <div id="viewport-area" class="viewport-area">
+            <section class="canvas-shell" aria-label="3D Viewport">
+              <div id="viewport-host" class="viewport-host"></div>
+
+              <div class="viewport-hud-top" role="toolbar" aria-label="Camera and display controls">
+                <div class="btn-group" role="group" aria-label="Camera presets">
+                  <button type="button" class="btn btn-hud" data-cam-preset="3/4">3/4</button>
+                  <button type="button" class="btn btn-hud" data-cam-preset="front">Front</button>
+                  <button type="button" class="btn btn-hud" data-cam-preset="side">Side</button>
+                  <button type="button" class="btn btn-hud" data-cam-preset="back">Back</button>
+                  <button type="button" class="btn btn-hud" data-cam-preset="top">Top</button>
+                </div>
+                <button
+                  type="button"
+                  id="bones-toggle-btn"
+                  class="btn btn-hud"
+                  aria-pressed="false"
+                >
+                  Bones
+                </button>
+              </div>
+
+              <div class="viewport-hud-bottom" aria-hidden="true">
+                +Y up · -Z front · +X right · 1u = 1 stud
+              </div>
+
+              <div id="ref-overlay" class="ref-overlay" hidden>
+                <img id="ref-overlay-img" src="" alt="" />
+              </div>
+
+              <div id="viewport-empty" class="viewport-empty" hidden>
+                <p>No rig projects yet.</p>
+                <p>
+                  Run <code>node bin/cli.mjs preview examples/butter_bunny/rig.json</code> or open a
+                  project via MCP <code>rig_open</code>.
+                </p>
+              </div>
+            </section>
+
+            <aside id="ref-side-pane" class="ref-side-pane" aria-label="Reference Image" hidden>
+              <figure class="ref-side-figure">
+                <img id="ref-side-img" src="" alt="" />
+                <figcaption id="ref-side-caption"></figcaption>
+              </figure>
+            </aside>
+          </div>
+
+          <section
+            id="anim-bar-host"
+            class="anim-bar"
+            aria-label="Animation and Pose Controls"
+          ></section>
+        </main>
+
+        <aside id="panels-host" class="sidebar" aria-label="Rig Inspector"></aside>
+      </div>
+    </div>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
