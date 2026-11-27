@@ -52,15 +52,26 @@ Everything below is built from native Roblox `Part` (`Block`) and `WedgePart` (`
 
 - **Idea-First AI Authoring (MCP + Skill):** Describe a creature, weapon, or prop and let an AI agent (Antigravity or Claude Code) build it via structured MCP tools using `RigSpec` v1 with automatic `X = 0` bone/part mirroring (`mirror: true` and `bone.mirrorOf`).
 - **Watch the Agent Build Live:** Open the Web Preview once and enable **Follow Agent** — every `rig_open`, `rig_set`, `rig_patch`, or direct `rig.json` edit triggers a live WebSocket reload, a floating **Live Toast** showing revision + part delta, and a **golden highlight flash** on newly added or edited parts.
-- **Built-In `NodeAnim` Motion Tester:** Scrub and play `Rest`, `Idle`, `Hop`, `Gallop`, `Attack`, and `Stun` clips at 60fps — plus manual `RX / RY / RZ` joint sliders — to verify limb clearance before opening Roblox Studio.
+- **Built-In `NodeAnim` Motion Tester:** Scrub and play `Rest`, `Idle`, `Hop`, `Gallop`, `Attack`, and `Stun` clips at 60fps — plus `moveStyle` / `attackStyle` overrides, custom `clips`, and manual `RX / RY / RZ` joint sliders — to verify limb clearance before opening Roblox Studio.
+- **Live VFX & Agent-Configurable `effectStyle`:** Supports 6 VFX types (`GroundAura`, `OrbitRing`, `ParticleEmitter` with 8 sprite shapes, `Trail`, `PointLight`, `Highlight`), built-in presets (`prismatic`, `sparkling`, `precooked`, `electric`, `colossal`, `none`), and inline parametric `styles.effect` — previewed live at 60fps in Three.js and exported directly to `.rbxmx` & `.luau`.
 - **Weapons, Props & 5-Stud Scale Ref:** Dedicated `weapon` preset (root `Handle` at `(0, 0, 0)` with golden grip ring gizmo) and `prop` preset (grounded at `Y = 0`), plus a one-click **`5u Ref`** toggle that places a translucent 5-stud Roblox avatar beside your model.
 - **Deterministic Geometry & Rig Lints:** Automatically catches `z_fighting`, `feet_grounding`, `weapon_grip`, `floating_part`, `leg_clearance` (`< 1.2` studs along Z), and `rig_hierarchy` errors.
 - **Offscreen CPU Snapshots:** Renders 2×2 turnaround sheets and posed animation frames to PNG via `sharp` with zero headless browser dependencies.
-- **Dual Roblox Studio Exports:** Outputs ready-to-insert `.rbxmx` XML files (`Motor6D` + `Weld`, never `WeldConstraint`, `TopSurface = Studs`, origin `PivotOffset`) and readable `RigBuilder.luau` scripts (module-backed or standalone with `ChangeHistoryService` undo).
+- **Dual Roblox Studio Exports:** Outputs ready-to-insert `.rbxmx` XML files (`Motor6D` + `Weld`, `TopSurface = Studs`, origin `PivotOffset`, and native VFX instances) and readable `RigBuilder.luau` scripts (module-backed or standalone with `ChangeHistoryService` undo).
 
 <div align="center">
-  <img src="docs/images/preview_weapon.png" alt="Harvest Cleaver weapon preset with golden grip ring and 5u Ref avatar" width="88%" /><br />
-  <sub><code>preset: "weapon"</code> showing the golden hand-grip ring at <code>(0, 0, 0)</code> and the 5-stud Roblox avatar scale reference (<code>5u Ref</code>).</sub>
+  <table>
+    <tr>
+      <td align="center" width="50%">
+        <img src="docs/images/preview_vfx.png" alt="Prismatic Boar with live GroundAura, OrbitRing, ParticleEmitter, Highlight, and FX preset selector" /><br />
+        <sub><strong>Live VFX Engine:</strong> <code>GroundAura</code>, <code>OrbitRing</code>, <code>ParticleEmitter</code>, <code>Trail</code>, <code>PointLight</code>, <code>Highlight</code> + live <code>FX: Auto</code> preset switcher.</sub>
+      </td>
+      <td align="center" width="50%">
+        <img src="docs/images/preview_weapon.png" alt="Harvest Cleaver weapon preset with golden grip ring and 5u Ref avatar" /><br />
+        <sub><strong>Weapon Preset &amp; Scale Ref:</strong> golden grip ring at <code>(0, 0, 0)</code> and 5-stud Roblox avatar silhouette (<code>5u Ref</code>).</sub>
+      </td>
+    </tr>
+  </table>
 </div>
 
 ---
@@ -139,12 +150,37 @@ The agent opens a project, shares the live `previewUrl`, builds incrementally wi
 | Tool | Purpose |
 |---|---|
 | `rig_open` | Create or open `projects/<name>/rig.json` (`quadruped`, `biped`, `avian`, `weapon`, `prop`, `custom`) and return `previewUrl` |
-| `rig_set` | Save full `RigSpec`, snapshot `history/rNNNNN.json`, broadcast live reload, return lints |
-| `rig_patch` | Atomic batch edits (`addPart`, `updatePart`, `deletePart`, `setBone`, `setPalette`, `undo`) with live toast `note` |
+| `rig_set` | Save full `RigSpec`, snapshot `history/rNNNNN.json`, broadcast live reload, return lints & resolved `effects` |
+| `rig_patch` | Atomic batch edits (`addPart`, `updatePart`, `deletePart`, `setBone`, `setPalette`, `setMeta`, `setStyles`, `setEffects`, `undo`) with live toast `note` |
 | `rig_ref` | Attach (`add`), `remove`, or `list` optional reference images for the Web Preview **Reference** tab |
 | `rig_render` | Render PNG turnaround sheet or single view (optionally posed at `clip` + `t`) |
-| `rig_validate` | Run all geometric & rig lints and return bounds, weld count, and `Motor6D` joints |
+| `rig_validate` | Run all geometric & rig lints and return bounds, weld count, `Motor6D` joints, and resolved `effects` |
 | `rig_export` | Write `exports/<name>.rbxmx` and `.luau` (pass `include_luau: true` for inline standalone Studio script) |
+
+### Agent-Configurable Styles (`moveStyle`, `attackStyle`, `effectStyle`)
+
+Agents can switch built-in presets or author custom parametric styles directly via `rig_patch` (`setMeta` + `setStyles`):
+
+```json
+[
+  { "op": "setMeta", "meta": { "moveStyle": "boar_trot", "attackStyle": "charge", "effectStyle": "sakura_storm" } },
+  {
+    "op": "setStyles",
+    "styles": {
+      "effect": {
+        "colors": ["#ff8fab", "#ffc2d1", "#fff0f3"],
+        "particleShape": "sparkle",
+        "particleRate": 36,
+        "orbitRing": true,
+        "orbitShape": "orb",
+        "trail": true
+      }
+    }
+  }
+]
+```
+
+Built-in `effectStyle` presets: `none`, `prismatic`, `sparkling`, `precooked`, `electric`, `colossal`. Supported particle shapes: `sparkle`, `star`, `orb`, `shard`, `flame`, `smoke`, `ring`, `lightning`.
 
 ---
 
@@ -184,10 +220,11 @@ stud-rig/
 │   │   ├── resolve.ts       # X=0 mirror expansion, primary parts, bounds
 │   │   ├── lints.ts         # Hierarchy, grounding, weapon grip, z-fighting, clearance
 │   │   ├── anim.ts          # NodeAnim pose solver (6 clips) + hierarchical FK
+│   │   ├── effects.ts       # EffectStyle registry, built-in presets & parametric VFX
 │   │   ├── raster.ts        # Offscreen CPU z-buffered PNG renderer via sharp
-│   │   └── export/          # .rbxmx XML & RigBuilder Luau exporters
+│   │   └── export/          # .rbxmx XML & RigBuilder Luau exporters (parts, joints, VFX)
 │   └── server/              # Store (history/undo/refs), HTTP/WS + fs.watch, MCP server
-├── web/                     # Vite + Three.js 3D Preview UI (Follow Agent, 5u Ref, Grip Ring)
+├── web/                     # Vite + Three.js 3D Preview UI (Follow Agent, VFX, 5u Ref, Grip Ring)
 ├── luau/RigBuilder.luau     # Reusable Roblox Studio ModuleScript + validate()
 ├── skills/stud-rig/SKILL.md # AI agent modeling guide
 ├── examples/butter_bunny/   # Bundled 104-part blocky stud creature rig
