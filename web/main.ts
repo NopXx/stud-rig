@@ -22,6 +22,10 @@ interface ProjectPayload {
 export interface WsUpdateMessage {
   type?: string;
   project?: string;
+  action?: 'rig_open' | 'rig_set' | 'rig_patch' | 'rig_ref' | 'file_watch';
+  revision?: string;
+  note?: string;
+  changedParts?: string[];
   timestamp?: string;
 }
 
@@ -41,7 +45,11 @@ export function buildWsUrl(loc: { protocol: string; host: string }): string {
 }
 
 /** Determines how the client should react to an incoming WebSocket broadcast message. */
-export function decideWsAction(msg: WsUpdateMessage, activeProject: string | null): WsAction {
+export function decideWsAction(
+  msg: WsUpdateMessage,
+  activeProject: string | null,
+  followAgent = false,
+): WsAction {
   if (msg.type !== 'project_updated' || !msg.project) {
     return 'ignore';
   }
@@ -51,7 +59,42 @@ export function decideWsAction(msg: WsUpdateMessage, activeProject: string | nul
   if (msg.project === activeProject) {
     return 'reload_project';
   }
-  return 'refresh_list';
+  return followAgent ? 'select_and_load' : 'refresh_list';
+}
+
+/** Finds part names that were newly added or changed between two resolved rigs. */
+export function diffChangedParts(
+  prev: ResolvedRig | null,
+  next: ResolvedRig | null,
+  explicit?: string[],
+): string[] {
+  if (!next) return [];
+  const changed = new Set<string>(explicit ?? []);
+  if (!prev) return Array.from(changed);
+
+  const prevMap = new Map(prev.parts.map((p) => [p.name, p]));
+  for (const part of next.parts) {
+    const old = prevMap.get(part.name);
+    if (
+      !old ||
+      old.bone !== part.bone ||
+      old.shape !== part.shape ||
+      old.colorHex !== part.colorHex ||
+      old.studs !== part.studs ||
+      old.pos[0] !== part.pos[0] ||
+      old.pos[1] !== part.pos[1] ||
+      old.pos[2] !== part.pos[2] ||
+      old.size[0] !== part.size[0] ||
+      old.size[1] !== part.size[1] ||
+      old.size[2] !== part.size[2] ||
+      old.rot[0] !== part.rot[0] ||
+      old.rot[1] !== part.rot[1] ||
+      old.rot[2] !== part.rot[2]
+    ) {
+      changed.add(part.name);
+    }
+  }
+  return Array.from(changed);
 }
 
 function updateUrlQuery(project: string | null): void {
@@ -66,10 +109,14 @@ function updateUrlQuery(project: string | null): void {
 
 function boot(): void {
   const projectSelect = document.getElementById('project-select') as HTMLSelectElement;
+  const followAgentBtn = document.getElementById('follow-agent-btn') as HTMLButtonElement | null;
   const refreshBtn = document.getElementById('refresh-projects-btn') as HTMLButtonElement;
   const rigSubtitle = document.getElementById('rig-subtitle') as HTMLElement;
   const wsStatusEl = document.getElementById('ws-status') as HTMLElement;
   const liveAnnouncer = document.getElementById('live-announcer') as HTMLElement;
+  const liveToast = document.getElementById('live-toast') as HTMLElement | null;
+  const liveToastRev = document.getElementById('live-toast-rev') as HTMLElement | null;
+  const liveToastText = document.getElementById('live-toast-text') as HTMLElement | null;
 
   const viewportArea = document.getElementById('viewport-area') as HTMLElement;
   const viewportHost = document.getElementById('viewport-host') as HTMLElement;
@@ -86,8 +133,31 @@ function boot(): void {
   const panelsHost = document.getElementById('panels-host') as HTMLElement;
 
   let activeProject: string | null = parseProjectFromSearch(window.location.search);
+  let lastResolved: ResolvedRig | null = null;
+  let followAgent = true;
   let showBones = false;
   let loadSeq = 0;
+  let toastTimer: number | null = null;
+
+  const showLiveToast = (msg: WsUpdateMessage, partDelta: number): void => {
+    if (!liveToast || !liveToastRev || !liveToastText) return;
+    liveToastRev.textContent = msg.revision ?? msg.action ?? 'live';
+    const deltaStr = partDelta > 0 ? ` (+${partDelta} parts)` : partDelta < 0 ? ` (${partDelta} parts)` : '';
+    liveToastText.textContent = `${msg.note ?? `Updated ${msg.project ?? 'rig'}`}${deltaStr}`;
+    liveToast.hidden = false;
+    if (toastTimer !== null) window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => {
+      liveToast.hidden = true;
+      toastTimer = null;
+    }, 4000);
+  };
+
+  if (followAgentBtn) {
+    followAgentBtn.addEventListener('click', () => {
+      followAgent = !followAgent;
+      followAgentBtn.setAttribute('aria-pressed', String(followAgent));
+    });
+  }
 
   const announce = (msg: string): void => {
     liveAnnouncer.textContent = '';
@@ -186,7 +256,11 @@ function boot(): void {
     }
   };
 
-  const loadProject = async (name: string, preserveCamera = false): Promise<void> => {
+  const loadProject = async (
+    name: string,
+    preserveCamera = false,
+    liveMsg?: WsUpdateMessage,
+  ): Promise<void> => {
     const seq = ++loadSeq;
     try {
       const resp = await fetch(`/api/project/${encodeURIComponent(name)}`);
@@ -206,7 +280,17 @@ function boot(): void {
       }
 
       const isSameProject = activeProject === data.name;
+      const prevResolved = isSameProject ? lastResolved : null;
+      const partDelta =
+        isSameProject && prevResolved && resolved
+          ? resolved.parts.length - prevResolved.parts.length
+          : 0;
+      const changedParts = liveMsg
+        ? diffChangedParts(prevResolved, resolved, liveMsg.changedParts)
+        : [];
+
       activeProject = data.name;
+      lastResolved = resolved;
       projectSelect.value = data.name;
       updateUrlQuery(data.name);
 
@@ -218,6 +302,12 @@ function boot(): void {
       }
 
       viewport.setRig(resolved, { preserveCamera: preserveCamera && isSameProject });
+      if (changedParts.length > 0) {
+        viewport.flashParts(changedParts, 1500);
+      }
+      if (liveMsg) {
+        showLiveToast(liveMsg, partDelta);
+      }
       animBar.setRig(resolved);
       panels.setProjectData({
         project: data.name,
@@ -302,16 +392,16 @@ function boot(): void {
         return;
       }
 
-      const action = decideWsAction(parsed, activeProject);
+      const action = decideWsAction(parsed, activeProject, followAgent);
       if (action === 'ignore') return;
 
       void refreshProjects(false);
       if (action === 'reload_project' && parsed.project) {
-        void loadProject(parsed.project, true);
-        announce(`Updated ${parsed.project}`);
+        void loadProject(parsed.project, true, parsed);
+        announce(parsed.note ?? `Updated ${parsed.project}`);
       } else if (action === 'select_and_load' && parsed.project) {
-        void loadProject(parsed.project, false);
-        announce(`Loaded ${parsed.project}`);
+        void loadProject(parsed.project, false, parsed);
+        announce(parsed.note ?? `Loaded ${parsed.project}`);
       }
     });
 

@@ -19,7 +19,12 @@ import {
   sampleAnimState,
   setBoneManualRotation,
 } from '../web/anim-bar';
-import { buildWsUrl, decideWsAction, parseProjectFromSearch } from '../web/main';
+import {
+  buildWsUrl,
+  decideWsAction,
+  diffChangedParts,
+  parseProjectFromSearch,
+} from '../web/main';
 import { buildBoneTree, buildExportUrls, computeRigStats } from '../web/panels';
 import {
   buildWedgeGeometry,
@@ -253,6 +258,27 @@ describe('web/panels and web/main helpers', () => {
     expect(decideWsAction({ type: 'project_updated', project: 'other' }, 'bunny')).toBe(
       'refresh_list',
     );
+    expect(decideWsAction({ type: 'project_updated', project: 'other' }, 'bunny', true)).toBe(
+      'select_and_load',
+    );
+
+    const base = resolveRig(loadButterBunny());
+    const modifiedSpec = loadButterBunny();
+    modifiedSpec.parts.push({
+      name: 'LiveGem',
+      bone: 'Head',
+      shape: 'Block',
+      size: [0.1, 0.1, 0.1],
+      pos: [0, 2.9, -0.5],
+      rot: [0, 0, 0],
+      color: 'BUTTER_L',
+      studs: false,
+      transparency: 0,
+      mirror: false,
+    });
+    const next = resolveRig(modifiedSpec);
+    expect(diffChangedParts(base, next)).toContain('LiveGem');
+    expect(diffChangedParts(base, next, ['Head'])).toEqual(expect.arrayContaining(['LiveGem', 'Head']));
   });
 
   it('web/index.html contains all viewport HUD controls and http.ts serves static web assets', async () => {
@@ -262,6 +288,8 @@ describe('web/panels and web/main helpers', () => {
       expect(html).toContain(`data-cam-preset="${preset}"`);
     }
     expect(html).toContain('id="bones-toggle-btn"');
+    expect(html).toContain('id="follow-agent-btn"');
+    expect(html).toContain('id="live-toast"');
     expect(html).toContain('id="anim-bar-host"');
     expect(html).toContain('id="panels-host"');
 

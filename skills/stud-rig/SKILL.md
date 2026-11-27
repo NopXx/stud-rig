@@ -19,9 +19,11 @@ Use `stud-rig` MCP tools (or CLI) to build clean, Roblox-native Style L rigs (`+
 
 ## Step-by-Step Modeling Workflow
 
-### 1. Open Project (+ Optional Reference)
+### 1. Open Project (+ Share Live Preview URL)
 - Call `rig_open(name, idea, preset="quadruped"|"biped"|"avian"|"custom", targetHeight, symmetric=true)`.
+- **Share `previewUrl` with the user immediately** (e.g. `http://127.0.0.1:5180/?project=<name>`) so they can open it in their browser and watch the rig assemble live with golden part-highlight flashes and live build notes.
 - If the user provided concept art, attach it with `rig_ref(action="add", file="/abs/path/ref.png", label="Concept")` so it appears in the live Web Preview (`previewUrl`).
+- Build in **visible incremental stages** (`rig_set` blockout → `rig_patch` body rounding → `rig_patch` face → `rig_patch` theme props) and always pass a short descriptive `note` on every `rig_patch` call so the live toast narrates each step.
 
 ### 2. Blockout (`rig_set`)
 Define a cohesive `palette` (`BASE`, `BASE_L`, `BASE_D`, `ACCENT`, `EYE`, `EYE_RIM`, `WHITE`, etc.), tune bone `pivot` positions, and block out the major silhouettes:

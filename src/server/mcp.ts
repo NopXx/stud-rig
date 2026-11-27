@@ -97,6 +97,9 @@ export async function startMcpServer(): Promise<void> {
 
   let activeProject: string | null = null;
 
+  const projectPreviewUrl = (project: string): string =>
+    `${preview.url}/?project=${encodeURIComponent(project)}`;
+
   const requireProject = (explicit?: string): string => {
     const target = explicit ?? activeProject;
     if (!target) {
@@ -126,12 +129,16 @@ export async function startMcpServer(): Promise<void> {
           symmetric: args.symmetric,
         });
         activeProject = opened.project;
-        preview.broadcast(opened.project);
+        const pUrl = projectPreviewUrl(opened.project);
+        preview.broadcast(opened.project, {
+          action: 'rig_open',
+          note: opened.created ? `Created "${opened.project}"` : `Opened "${opened.project}"`,
+        });
         return jsonTextResult({
           project: opened.project,
           created: opened.created,
           dir: opened.dir,
-          previewUrl: preview.url,
+          previewUrl: pUrl,
           spec: opened.spec,
         });
       } catch (err) {
@@ -153,8 +160,13 @@ export async function startMcpServer(): Promise<void> {
       try {
         const project = requireProject(args.project);
         const saved = await store.setSpec(project, args.spec);
-        preview.broadcast(project);
-        return jsonTextResult(buildMutationSummary(project, saved.revision, preview.url, saved.spec));
+        const pUrl = projectPreviewUrl(project);
+        preview.broadcast(project, {
+          action: 'rig_set',
+          revision: saved.revision,
+          note: `Updated rig (${saved.spec.parts.length} authored parts)`,
+        });
+        return jsonTextResult(buildMutationSummary(project, saved.revision, pUrl, saved.spec));
       } catch (err) {
         return toolErrorResult(err);
       }
@@ -175,9 +187,24 @@ export async function startMcpServer(): Promise<void> {
       try {
         const project = requireProject(args.project);
         const patched = await store.patchSpec(project, args.ops);
-        preview.broadcast(project);
+        const pUrl = projectPreviewUrl(project);
+        const changedParts = Array.from(
+          new Set(
+            args.ops.flatMap((op) => {
+              if (op.op === 'addPart') return [op.part.name];
+              if (op.op === 'updatePart') return [op.name];
+              return [];
+            }),
+          ),
+        );
+        preview.broadcast(project, {
+          action: 'rig_patch',
+          revision: patched.revision,
+          note: args.note ?? `Patched (${args.ops.length} ops)`,
+          changedParts,
+        });
         return jsonTextResult(
-          buildMutationSummary(project, patched.revision, preview.url, patched.spec, args.note),
+          buildMutationSummary(project, patched.revision, pUrl, patched.spec, args.note),
         );
       } catch (err) {
         return toolErrorResult(err);
@@ -204,7 +231,7 @@ export async function startMcpServer(): Promise<void> {
             throw new Error('"file" path is required when action is "add"');
           }
           const ref = await store.addRef(project, args.file, args.label);
-          preview.broadcast(project);
+          preview.broadcast(project, { action: 'rig_ref', note: `Added ref "${ref.label}"` });
           const refs = await store.listRefs(project);
           return jsonTextResult({ action: 'add', project, ref, refs });
         }
@@ -213,7 +240,7 @@ export async function startMcpServer(): Promise<void> {
             throw new Error('"file" filename or label is required when action is "remove"');
           }
           await store.removeRef(project, args.file);
-          preview.broadcast(project);
+          preview.broadcast(project, { action: 'rig_ref', note: `Removed ref "${args.file}"` });
           const refs = await store.listRefs(project);
           return jsonTextResult({ action: 'remove', project, removed: args.file, refs });
         }

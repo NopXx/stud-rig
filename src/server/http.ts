@@ -1,3 +1,4 @@
+import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
@@ -14,6 +15,8 @@ export const DEFAULT_PREVIEW_PORT = 5180;
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DEFAULT_WEB_DIST = path.join(REPO_ROOT, 'dist', 'web');
 const MAX_PORT_ATTEMPTS = 50;
+const WATCH_DEBOUNCE_MS = 80;
+const EXPLICIT_SUPPRESS_MS = 250;
 
 const MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -31,9 +34,18 @@ const MIME_TYPES: Record<string, string> = {
   '.wasm': 'application/wasm',
 };
 
+export type LiveBroadcastAction = 'rig_open' | 'rig_set' | 'rig_patch' | 'rig_ref' | 'file_watch';
+
+export interface BroadcastMeta {
+  action?: LiveBroadcastAction;
+  revision?: string;
+  note?: string;
+  changedParts?: string[];
+}
+
 export interface PreviewServerHandle {
   url: string;
-  broadcast: (project: string) => void;
+  broadcast: (project: string, meta?: BroadcastMeta) => void;
   close: () => Promise<void>;
 }
 
@@ -286,9 +298,9 @@ export async function startPreviewServer(
   const webRoot = path.resolve(webDistDir);
 
   const server = http.createServer((req, res) => {
-    const reqUrl = new URL(req.url ?? '/', 'http://127.0.0.1');
     void (async () => {
       try {
+        const reqUrl = new URL(req.url ?? '/', 'http://127.0.0.1');
         const handled = await handleApiRequest(req, res, reqUrl, store);
         if (!handled) {
           await handleStaticRequest(res, reqUrl, webRoot);
@@ -296,7 +308,7 @@ export async function startPreviewServer(
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         if (!res.headersSent) {
-          sendJson(res, 500, { error: msg });
+          sendJson(res, 400, { error: msg });
         } else {
           res.end();
         }
@@ -312,10 +324,21 @@ export async function startPreviewServer(
   const boundPort = await listenWithPortFallback(server, port);
   const url = `http://127.0.0.1:${boundPort}`;
 
-  const broadcast = (project: string): void => {
+  const lastExplicitBroadcast = new Map<string, number>();
+
+  const broadcast = (project: string, meta?: BroadcastMeta): void => {
+    if (meta?.action !== 'file_watch') {
+      lastExplicitBroadcast.set(project, Date.now());
+    }
     const payload = JSON.stringify({
       type: 'project_updated',
       project,
+      ...(meta?.action ? { action: meta.action } : {}),
+      ...(meta?.revision ? { revision: meta.revision } : {}),
+      ...(meta?.note ? { note: meta.note } : {}),
+      ...(meta?.changedParts && meta.changedParts.length > 0
+        ? { changedParts: meta.changedParts }
+        : {}),
       timestamp: new Date().toISOString(),
     });
     for (const client of wss.clients) {
@@ -325,7 +348,51 @@ export async function startPreviewServer(
     }
   };
 
+  // Watch projects/ on disk so CLI edits, external scripts, or direct rig.json writes trigger live reload
+  const watchTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  let watcher: fsSync.FSWatcher | null = null;
+  try {
+    const projectsDir = store.getProjectsDir();
+    await fs.mkdir(projectsDir, { recursive: true });
+    watcher = fsSync.watch(projectsDir, { recursive: true }, (_eventType, filename) => {
+      if (!filename) return;
+      const rel = String(filename).replace(/\\/g, '/');
+      const parts = rel.split('/').filter(Boolean);
+      if (parts.length < 2) return;
+      const [projectName, second] = parts;
+      if (!projectName || projectName.startsWith('.')) return;
+      // Only react to rig.json or refs/* changes (ignore temp files / history / exports)
+      if (second !== 'rig.json' && second !== 'refs') return;
+
+      const existing = watchTimers.get(projectName);
+      if (existing) clearTimeout(existing);
+      watchTimers.set(
+        projectName,
+        setTimeout(() => {
+          watchTimers.delete(projectName);
+          const lastAt = lastExplicitBroadcast.get(projectName) ?? 0;
+          if (Date.now() - lastAt < EXPLICIT_SUPPRESS_MS) {
+            return;
+          }
+          broadcast(projectName, { action: 'file_watch' });
+        }, WATCH_DEBOUNCE_MS),
+      );
+    });
+    watcher.on('error', () => {
+      // Ignore transient watcher errors
+    });
+  } catch {
+    watcher = null;
+  }
+
   const close = async (): Promise<void> => {
+    for (const timer of watchTimers.values()) {
+      clearTimeout(timer);
+    }
+    watchTimers.clear();
+    watcher?.close();
+    watcher = null;
+
     for (const client of wss.clients) {
       client.terminate();
     }

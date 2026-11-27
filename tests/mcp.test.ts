@@ -341,6 +341,7 @@ describe('MCP stdio server (bin/mcp.mjs)', () => {
       expect(openJson.project).toBe('butter_bunny');
       expect(openJson.created).toBe(true);
       expect(typeof openJson.previewUrl).toBe('string');
+      expect(openJson.previewUrl as string).toContain('?project=butter_bunny');
 
       // 2. rig_set with ButterBunnyRig
       const bunny = await loadButterBunny();
@@ -354,10 +355,30 @@ describe('MCP stdio server (bin/mcp.mjs)', () => {
       expect((setJson.lint as { errors: number }).errors).toBe(0);
 
       // Verify live preview HTTP server spawned by MCP server reflects the project
-      const liveHttp = await fetch(`${openJson.previewUrl as string}/api/project/butter_bunny`);
+      const liveHttp = await fetch(
+        new URL('/api/project/butter_bunny', openJson.previewUrl as string).toString(),
+      );
       expect(liveHttp.status).toBe(200);
       const liveJson = (await liveHttp.json()) as { resolved: { parts: unknown[] } };
       expect(liveJson.resolved.parts).toHaveLength(104);
+
+      // Verify live WebSocket receives rich broadcast metadata on rig_patch
+      const wsUrl = new URL(openJson.previewUrl as string);
+      wsUrl.protocol = 'ws:';
+      wsUrl.pathname = '/';
+      wsUrl.search = '';
+      const liveWs = new WebSocket(wsUrl.toString());
+      await new Promise<void>((resolve, reject) => {
+        liveWs.once('open', () => resolve());
+        liveWs.once('error', reject);
+      });
+      const patchMsgPromise = new Promise<Record<string, unknown>>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('WS rich broadcast timeout')), 3000);
+        liveWs.once('message', (raw) => {
+          clearTimeout(timer);
+          resolve(JSON.parse(String(raw)) as Record<string, unknown>);
+        });
+      });
 
       // 3. rig_patch: addPart + updatePart, failed batch rollback, then undo
       const addRes = await client.callTool({
@@ -385,6 +406,14 @@ describe('MCP stdio server (bin/mcp.mjs)', () => {
       });
       expect(addRes.isError).not.toBe(true);
       expect(parseToolJson(addRes).partCount).toBe(105);
+
+      const patchMsg = await patchMsgPromise;
+      expect(patchMsg.type).toBe('project_updated');
+      expect(patchMsg.project).toBe('butter_bunny');
+      expect(patchMsg.action).toBe('rig_patch');
+      expect(patchMsg.note).toBe('Add glowing butter sparkle');
+      expect(patchMsg.changedParts).toEqual(['ButterSparkle']);
+      liveWs.close();
 
       const badPatch = await client.callTool({
         name: 'rig_patch',

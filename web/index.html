@@ -24,6 +24,15 @@
               <option value="">Loading...</option>
             </select>
           </div>
+          <button
+            type="button"
+            id="follow-agent-btn"
+            class="btn btn-ghost"
+            aria-pressed="true"
+            title="Automatically switch to projects created or updated by the agent"
+          >
+            Follow Agent
+          </button>
           <button type="button" id="refresh-projects-btn" class="btn btn-ghost">Refresh</button>
           <span id="ws-status" class="ws-pill" data-state="connecting" title="Live reload connection">
             Connecting
@@ -57,6 +66,12 @@
 
               <div class="viewport-hud-bottom" aria-hidden="true">
                 +Y up · -Z front · +X right · 1u = 1 stud
+              </div>
+
+              <div id="live-toast" class="live-toast" role="status" aria-live="polite" hidden>
+                <span class="live-toast-dot" aria-hidden="true"></span>
+                <span id="live-toast-rev" class="live-toast-rev"></span>
+                <span id="live-toast-text" class="live-toast-text"></span>
               </div>
 
               <div id="ref-overlay" class="ref-overlay" hidden>

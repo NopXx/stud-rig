@@ -346,6 +346,7 @@ export interface ViewportCallbacks {
 export interface ViewportController {
   setRig: (rig: ResolvedRig | null, opts?: { preserveCamera?: boolean }) => void;
   applyPose: (posedParts: PosedPart[], pose: RigPose) => void;
+  flashParts: (partNames: string[], durationMs?: number) => void;
   setCameraPreset: (preset: CameraPreset) => void;
   setShowBones: (show: boolean) => void;
   setSelectedPart: (partName: string | null) => void;
@@ -472,7 +473,9 @@ export function createViewport(
   let selectedBoneName: string | null = null;
 
   const outlineMat = new THREE.LineBasicMaterial({ color: 0x0ea5e9 });
+  const flashOutlineMat = new THREE.LineBasicMaterial({ color: 0xf59e0b });
   const sphereGeom = new THREE.SphereGeometry(0.085, 16, 12);
+  const flashExpiries = new Map<string, number>();
 
   const buildMaterialForPart = (part: ResolvedPart): THREE.Material | THREE.Material[] => {
     const baseColor = new THREE.Color(part.colorHex);
@@ -527,8 +530,13 @@ export function createViewport(
   };
 
   const refreshSelectionHighlight = (): void => {
+    const now = performance.now();
     for (const [name, entry] of partEntries) {
-      entry.outline.visible = name === selectedPartName;
+      const isSelected = name === selectedPartName;
+      const flashEnd = flashExpiries.get(name);
+      const isFlashing = flashEnd !== undefined && flashEnd > now;
+      entry.outline.material = isSelected ? outlineMat : flashOutlineMat;
+      entry.outline.visible = isSelected || isFlashing;
     }
     for (const [name, entry] of boneSpheres) {
       const isSelected = name === selectedBoneName;
@@ -537,6 +545,17 @@ export function createViewport(
         isSelected ? 0xec4899 : entry.bone.parent === null ? 0xf59e0b : 0x06b6d4,
       );
     }
+  };
+
+  const flashParts = (partNames: string[], durationMs = 1500): void => {
+    if (partNames.length === 0) return;
+    const until = performance.now() + durationMs;
+    for (const name of partNames) {
+      if (partEntries.has(name)) {
+        flashExpiries.set(name, until);
+      }
+    }
+    refreshSelectionHighlight();
   };
 
   const updateBoneConnectors = (pivots: Map<string, Vec3>): void => {
@@ -719,6 +738,19 @@ export function createViewport(
   let disposed = false;
   const renderLoop = (): void => {
     if (disposed) return;
+    if (flashExpiries.size > 0) {
+      const now = performance.now();
+      let expired = false;
+      for (const [name, until] of flashExpiries) {
+        if (until <= now) {
+          flashExpiries.delete(name);
+          expired = true;
+        }
+      }
+      if (expired) {
+        refreshSelectionHighlight();
+      }
+    }
     controls.update();
     renderer.render(scene, camera);
     rafId = window.requestAnimationFrame(renderLoop);
@@ -728,6 +760,7 @@ export function createViewport(
   return {
     setRig,
     applyPose,
+    flashParts,
     setCameraPreset,
     setShowBones: (show: boolean) => {
       bonesGroup.visible = show;
@@ -762,6 +795,7 @@ export function createViewport(
       frontIndicator.dispose();
       if (gridHelper) gridHelper.dispose();
       outlineMat.dispose();
+      flashOutlineMat.dispose();
       sphereGeom.dispose();
       controls.dispose();
       renderer.dispose();
