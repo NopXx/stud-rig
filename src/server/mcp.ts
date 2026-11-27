@@ -3,6 +3,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { ANIM_CLIPS } from '../core/anim';
+import { listEffectStyles } from '../core/effects';
 import { buildExportPlan } from '../core/export/common';
 import { lintRig } from '../core/lints';
 import { renderRig } from '../core/raster';
@@ -42,8 +43,11 @@ function buildMutationSummary(
 ): Record<string, unknown> {
   const lint = lintRig(spec);
   let partCount = spec.parts.length;
+  let effects: Array<{ type: string; name: string }> = [];
   try {
-    partCount = resolveRig(spec).parts.length;
+    const resolved = resolveRig(spec);
+    partCount = resolved.parts.length;
+    effects = resolved.effects.map((fx) => ({ type: fx.type, name: fx.name }));
   } catch {
     // Resolution errors are captured inside lint.issues
   }
@@ -54,6 +58,9 @@ function buildMutationSummary(
     previewUrl,
     authoredParts: spec.parts.length,
     partCount,
+    effectStyle: spec.meta.effectStyle ?? null,
+    effectCount: effects.length,
+    effects,
     lint,
   };
 }
@@ -176,7 +183,7 @@ export async function startMcpServer(): Promise<void> {
   mcp.registerTool(
     'rig_patch',
     {
-      description: 'Apply atomic batch edits (addPart, updatePart, deletePart, setBone, setPalette, undo) to the active rig.',
+      description: `Apply atomic batch edits (addPart, updatePart, deletePart, setBone, setPalette, setMeta, setStyles, setEffects, undo) to the active rig. Built-in effectStyle presets: ${listEffectStyles().join(', ')} (or any custom name paired with styles.effect).`,
       inputSchema: {
         project: z.string().min(1).optional().describe('Project name (defaults to active project)'),
         ops: z.array(zPatchOp).min(1).describe('Ordered atomic patch operations'),
@@ -317,12 +324,14 @@ export async function startMcpServer(): Promise<void> {
           pivot: number[];
         }> = [];
         let weldCount = 0;
+        let effects: Array<{ type: string; name: string }> = [];
 
         try {
           const plan = buildExportPlan(spec);
           resolvedParts = plan.rig.parts.length;
           bounds = plan.rig.bounds;
           weldCount = plan.welds.length;
+          effects = plan.rig.effects.map((fx) => ({ type: fx.type, name: fx.name }));
           joints = plan.motors.map((m) => ({
             name: m.jointName,
             bone: m.bone.name,
@@ -343,6 +352,9 @@ export async function startMcpServer(): Promise<void> {
           authoredParts: spec.parts.length,
           resolvedParts,
           weldCount,
+          effectStyle: spec.meta.effectStyle ?? null,
+          effectCount: effects.length,
+          effects,
           bounds,
           joints,
           issues: lint.issues,
@@ -368,11 +380,20 @@ export async function startMcpServer(): Promise<void> {
         const spec = await store.getSpec(project);
         const lint = lintRig(spec);
         const exported = await store.writeExports(project);
+        let effects: Array<{ type: string; name: string }> = [];
+        try {
+          effects = resolveRig(spec).effects.map((fx) => ({ type: fx.type, name: fx.name }));
+        } catch {
+          // Captured in lint
+        }
 
         const payload: Record<string, unknown> = {
           project,
           rbxmxPath: exported.rbxmxPath,
           luauPath: exported.luauPath,
+          effectStyle: spec.meta.effectStyle ?? null,
+          effectCount: effects.length,
+          effects,
           lint,
         };
         if (args.include_luau) {

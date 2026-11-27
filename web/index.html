@@ -71,6 +71,23 @@
                 >
                   5u Ref
                 </button>
+                <button
+                  type="button"
+                  id="fx-toggle-btn"
+                  class="btn btn-hud"
+                  aria-pressed="true"
+                  title="Toggle live VFX (PointLight, ParticleEmitter, Trail, Highlight, GroundAura, OrbitRing)"
+                >
+                  FX
+                </button>
+                <select
+                  id="fx-preset-select"
+                  class="btn btn-hud fx-preset-select"
+                  aria-label="Effect Style"
+                  title="Override rig effectStyle (Auto uses meta.effectStyle / styles.effect / effects)"
+                >
+                  <option value="">FX: Auto</option>
+                </select>
               </div>
 
               <div class="viewport-hud-bottom" aria-hidden="true">

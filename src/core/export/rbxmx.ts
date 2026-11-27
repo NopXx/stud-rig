@@ -184,7 +184,170 @@ export function exportRbxmx(spec: RigSpec): string {
       emitJointItem(lines, 'Motor6D', allocRef(), m.jointName, c0, c1, ref, p1Ref, '      ');
     }
 
+    for (const fx of plan.rig.effects) {
+      if (fx.type === 'PointLight' && fx.part === part.name) {
+        const [r, g, b] = parseHexRgb(fx.colorHex);
+        lines.push(`      <Item class="PointLight" referent="${allocRef()}">`);
+        lines.push('        <Properties>');
+        lines.push(`          <string name="Name">${escapeXml(fx.name)}</string>`);
+        lines.push(`          <Color3 name="Color"><R>${fmtNum(r / 255)}</R><G>${fmtNum(g / 255)}</G><B>${fmtNum(b / 255)}</B></Color3>`);
+        lines.push(`          <float name="Brightness">${fmtNum(fx.brightness)}</float>`);
+        lines.push(`          <float name="Range">${fmtNum(fx.range)}</float>`);
+        lines.push('        </Properties>');
+        lines.push('      </Item>');
+      } else if (fx.type === 'ParticleEmitter' && fx.part === part.name) {
+        const stops = fx.colorHexes.map((hex, idx) => {
+          const [r, g, b] = parseHexRgb(hex);
+          const t = fx.colorHexes.length === 1 ? 0 : idx / (fx.colorHexes.length - 1);
+          return `${fmtNum(t)} ${fmtNum(r / 255)} ${fmtNum(g / 255)} ${fmtNum(b / 255)} 0`;
+        });
+        if (stops.length === 1) stops.push(stops[0].replace(/^0 /, '1 '));
+        lines.push(`      <Item class="ParticleEmitter" referent="${allocRef()}">`);
+        lines.push('        <Properties>');
+        lines.push(`          <string name="Name">${escapeXml(fx.name)}</string>`);
+        lines.push(`          <ColorSequence name="Color">${stops.join(' ')} </ColorSequence>`);
+        lines.push(`          <float name="Rate">${fmtNum(fx.rate)}</float>`);
+        lines.push(`          <NumberSequence name="Size">0 ${fmtNum(fx.size)} 0 1 0 0 </NumberSequence>`);
+        lines.push(`          <NumberRange name="Speed">${fmtNum(fx.speed * 0.7)} ${fmtNum(fx.speed * 1.3)} </NumberRange>`);
+        lines.push(`          <NumberRange name="Lifetime">${fmtNum(fx.lifetime * 0.75)} ${fmtNum(fx.lifetime * 1.25)} </NumberRange>`);
+        lines.push('          <float name="LightEmission">0.8</float>');
+        lines.push('        </Properties>');
+        lines.push('      </Item>');
+      } else if (fx.type === 'Trail' && fx.part === part.name) {
+        const attARef = allocRef();
+        const attBRef = allocRef();
+        lines.push(`      <Item class="Attachment" referent="${attARef}">`);
+        lines.push('        <Properties>');
+        lines.push(`          <string name="Name">${escapeXml(`${fx.name}_A`)}</string>`);
+        emitCoordFrame(lines, 'CFrame', { pos: fx.offsetA, rot: IDENTITY_MAT3 }, '          ');
+        lines.push('        </Properties>');
+        lines.push('      </Item>');
+        lines.push(`      <Item class="Attachment" referent="${attBRef}">`);
+        lines.push('        <Properties>');
+        lines.push(`          <string name="Name">${escapeXml(`${fx.name}_B`)}</string>`);
+        emitCoordFrame(lines, 'CFrame', { pos: fx.offsetB, rot: IDENTITY_MAT3 }, '          ');
+        lines.push('        </Properties>');
+        lines.push('      </Item>');
+        const stops = fx.colorHexes.map((hex, idx) => {
+          const [r, g, b] = parseHexRgb(hex);
+          const t = fx.colorHexes.length === 1 ? 0 : idx / (fx.colorHexes.length - 1);
+          return `${fmtNum(t)} ${fmtNum(r / 255)} ${fmtNum(g / 255)} ${fmtNum(b / 255)} 0`;
+        });
+        if (stops.length === 1) stops.push(stops[0].replace(/^0 /, '1 '));
+        lines.push(`      <Item class="Trail" referent="${allocRef()}">`);
+        lines.push('        <Properties>');
+        lines.push(`          <string name="Name">${escapeXml(fx.name)}</string>`);
+        lines.push(`          <Ref name="Attachment0">${attARef}</Ref>`);
+        lines.push(`          <Ref name="Attachment1">${attBRef}</Ref>`);
+        lines.push(`          <ColorSequence name="Color">${stops.join(' ')} </ColorSequence>`);
+        lines.push(`          <float name="Lifetime">${fmtNum(fx.lifetime)}</float>`);
+        lines.push('          <float name="LightEmission">0.75</float>');
+        lines.push('        </Properties>');
+        lines.push('      </Item>');
+      }
+    }
+
     lines.push('    </Item>');
+  }
+
+  const primaryPartRef = plan.modelPrimaryPart ? partRefByName.get(plan.modelPrimaryPart.name) : undefined;
+  const primaryPartCF = plan.modelPrimaryPart ? partCFrame(plan.modelPrimaryPart) : IDENTITY_CFRAME;
+
+  for (const fx of plan.rig.effects) {
+    if (fx.type === 'Highlight') {
+      const [or, og, ob] = parseHexRgb(fx.outlineColorHex);
+      const [fr, fg, fb] = parseHexRgb(fx.fillColorHex);
+      lines.push(`    <Item class="Highlight" referent="${allocRef()}">`);
+      lines.push('      <Properties>');
+      lines.push(`        <string name="Name">${escapeXml(fx.name)}</string>`);
+      lines.push(`        <Color3 name="OutlineColor"><R>${fmtNum(or / 255)}</R><G>${fmtNum(og / 255)}</G><B>${fmtNum(ob / 255)}</B></Color3>`);
+      lines.push(`        <Color3 name="FillColor"><R>${fmtNum(fr / 255)}</R><G>${fmtNum(fg / 255)}</G><B>${fmtNum(fb / 255)}</B></Color3>`);
+      lines.push(`        <float name="FillTransparency">${fmtNum(fx.fillTransparency)}</float>`);
+      lines.push(`        <float name="OutlineTransparency">${fmtNum(fx.outlineTransparency)}</float>`);
+      lines.push('      </Properties>');
+      lines.push('    </Item>');
+    } else if (fx.type === 'GroundAura') {
+      const auraHex = fx.colorHexes[0] ?? '#ffffff';
+      const auraRef = allocRef();
+      const auraCF: CFrameValue = {
+        pos: [0, 0.04, 0],
+        // Rotate 90deg around Z so Cylinder's X axis becomes vertical (flat disc on Y=0)
+        rot: [0, -1, 0, 1, 0, 0, 0, 0, 1],
+      };
+      const diam = fx.radius * 2;
+      lines.push(`    <Item class="Part" referent="${auraRef}">`);
+      lines.push('      <Properties>');
+      lines.push(`        <string name="Name">${escapeXml(fx.name)}</string>`);
+      lines.push('        <token name="shape">2</token>');
+      emitCoordFrame(lines, 'CFrame', auraCF, '        ');
+      lines.push(`        <Vector3 name="size"><X>0.06</X><Y>${fmtNum(diam)}</Y><Z>${fmtNum(diam)}</Z></Vector3>`);
+      lines.push(`        <Color3uint8 name="Color3uint8">${color3uint8(auraHex)}</Color3uint8>`);
+      lines.push('        <token name="Material">288</token>');
+      lines.push('        <float name="Transparency">0.55</float>');
+      lines.push('        <bool name="Anchored">false</bool>');
+      lines.push('        <bool name="CanCollide">false</bool>');
+      lines.push('        <bool name="CanTouch">false</bool>');
+      lines.push('        <bool name="CanQuery">false</bool>');
+      lines.push('        <bool name="CastShadow">false</bool>');
+      lines.push('        <bool name="Massless">true</bool>');
+      lines.push('      </Properties>');
+      if (primaryPartRef) {
+        const c0 = cframeToObjectSpace(primaryPartCF, auraCF);
+        emitJointItem(lines, 'Weld', allocRef(), 'RigWeld', c0, IDENTITY_CFRAME, primaryPartRef, auraRef, '      ');
+      }
+      lines.push('    </Item>');
+    } else if (fx.type === 'OrbitRing') {
+      const targetPart = plan.partByName.get(fx.part) ?? plan.modelPrimaryPart;
+      const targetRef = targetPart ? partRefByName.get(targetPart.name) : primaryPartRef;
+      const targetCF = targetPart ? partCFrame(targetPart) : primaryPartCF;
+      const tiltRad = (fx.tilt * Math.PI) / 180;
+      const cosT = Math.cos(tiltRad);
+      const sinT = Math.sin(tiltRad);
+      const shapeToken = fx.shape === 'orb' ? 0 : 1; // 0=Ball, 1=Block
+      const itemSize = fx.shape === 'ring' ? 0.34 : 0.24;
+
+      lines.push(`    <Item class="Folder" referent="${allocRef()}">`);
+      lines.push('      <Properties>');
+      lines.push(`        <string name="Name">${escapeXml(fx.name)}</string>`);
+      lines.push('      </Properties>');
+      for (let i = 0; i < fx.count; i++) {
+        const angle = (i / fx.count) * Math.PI * 2;
+        const lx = Math.cos(angle) * fx.radius;
+        const lz = Math.sin(angle) * fx.radius;
+        const rx = lx * cosT;
+        const ry = lx * sinT;
+        const orbPos: [number, number, number] = [
+          targetCF.pos[0] + rx,
+          targetCF.pos[1] + ry,
+          targetCF.pos[2] + lz,
+        ];
+        const orbCF: CFrameValue = { pos: orbPos, rot: IDENTITY_MAT3 };
+        const orbRef = allocRef();
+        const hex = fx.colorHexes[i % fx.colorHexes.length] ?? '#ffffff';
+        lines.push(`      <Item class="Part" referent="${orbRef}">`);
+        lines.push('        <Properties>');
+        lines.push(`          <string name="Name">${escapeXml(`${fx.name}_${i + 1}`)}</string>`);
+        lines.push(`          <token name="shape">${shapeToken}</token>`);
+        emitCoordFrame(lines, 'CFrame', orbCF, '          ');
+        lines.push(`          <Vector3 name="size"><X>${fmtNum(itemSize)}</X><Y>${fmtNum(itemSize)}</Y><Z>${fmtNum(itemSize)}</Z></Vector3>`);
+        lines.push(`          <Color3uint8 name="Color3uint8">${color3uint8(hex)}</Color3uint8>`);
+        lines.push('          <token name="Material">288</token>');
+        lines.push('          <float name="Transparency">0.2</float>');
+        lines.push('          <bool name="Anchored">false</bool>');
+        lines.push('          <bool name="CanCollide">false</bool>');
+        lines.push('          <bool name="CanTouch">false</bool>');
+        lines.push('          <bool name="CanQuery">false</bool>');
+        lines.push('          <bool name="CastShadow">false</bool>');
+        lines.push('          <bool name="Massless">true</bool>');
+        lines.push('        </Properties>');
+        if (targetRef) {
+          const c0 = cframeToObjectSpace(targetCF, orbCF);
+          emitJointItem(lines, 'Weld', allocRef(), 'RigWeld', c0, IDENTITY_CFRAME, targetRef, orbRef, '        ');
+        }
+        lines.push('      </Item>');
+      }
+      lines.push('    </Item>');
+    }
   }
 
   lines.push('  </Item>');

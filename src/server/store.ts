@@ -7,11 +7,16 @@ import { exportRbxmx } from '../core/export/rbxmx';
 import { resolveRig } from '../core/resolve';
 import {
   createEmptySpec,
+  zCustomAttackParams,
+  zCustomEffectParams,
+  zCustomMoveParams,
   zPartMaterial,
   zPartShape,
   zRigBone,
+  zRigEffect,
   zRigPart,
   zRigSpec,
+  zStyleId,
   zVec3,
   type RigPreset,
   type RigSpec,
@@ -68,6 +73,28 @@ export const zPatchOp = z.discriminatedUnion('op', [
       z.string().min(1),
       z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable(),
     ),
+  }),
+  z.object({
+    op: z.literal('setMeta'),
+    meta: z.object({
+      idea: z.string().optional(),
+      targetHeight: z.number().positive().finite().optional(),
+      moveStyle: zStyleId.nullable().optional(),
+      attackStyle: zStyleId.nullable().optional(),
+      effectStyle: zStyleId.nullable().optional(),
+    }),
+  }),
+  z.object({
+    op: z.literal('setStyles'),
+    styles: z.object({
+      move: zCustomMoveParams.nullable().optional(),
+      attack: zCustomAttackParams.nullable().optional(),
+      effect: zCustomEffectParams.nullable().optional(),
+    }),
+  }),
+  z.object({
+    op: z.literal('setEffects'),
+    effects: z.array(zRigEffect),
   }),
   z.object({
     op: z.literal('undo'),
@@ -456,6 +483,54 @@ export class ProjectStore {
               draft.palette[key] = value;
             }
           }
+          break;
+        }
+
+        case 'setMeta': {
+          batchHistory.push(structuredClone(draft));
+          if (op.meta.idea !== undefined) draft.meta.idea = op.meta.idea;
+          if (op.meta.targetHeight !== undefined) draft.meta.targetHeight = op.meta.targetHeight;
+          if (op.meta.moveStyle !== undefined) {
+            if (op.meta.moveStyle === null) delete draft.meta.moveStyle;
+            else draft.meta.moveStyle = op.meta.moveStyle;
+          }
+          if (op.meta.attackStyle !== undefined) {
+            if (op.meta.attackStyle === null) delete draft.meta.attackStyle;
+            else draft.meta.attackStyle = op.meta.attackStyle;
+          }
+          if (op.meta.effectStyle !== undefined) {
+            if (op.meta.effectStyle === null) delete draft.meta.effectStyle;
+            else draft.meta.effectStyle = op.meta.effectStyle;
+          }
+          break;
+        }
+
+        case 'setStyles': {
+          batchHistory.push(structuredClone(draft));
+          const nextStyles = { ...(draft.styles ?? {}) };
+          if (op.styles.move !== undefined) {
+            if (op.styles.move === null) delete nextStyles.move;
+            else nextStyles.move = op.styles.move;
+          }
+          if (op.styles.attack !== undefined) {
+            if (op.styles.attack === null) delete nextStyles.attack;
+            else nextStyles.attack = op.styles.attack;
+          }
+          if (op.styles.effect !== undefined) {
+            if (op.styles.effect === null) delete nextStyles.effect;
+            else nextStyles.effect = op.styles.effect;
+          }
+          if (Object.keys(nextStyles).length === 0) {
+            delete draft.styles;
+          } else {
+            draft.styles = nextStyles;
+          }
+          break;
+        }
+
+        case 'setEffects': {
+          batchHistory.push(structuredClone(draft));
+          draft.effects = op.effects.map((fx) => zRigEffect.parse(fx));
           break;
         }
       }

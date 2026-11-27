@@ -1,3 +1,4 @@
+import { listEffectStyles } from '../src/core/effects';
 import { resolveRig, type ResolvedRig } from '../src/core/resolve';
 import type { RigSpec } from '../src/core/schema';
 import { createAnimBar } from './anim-bar';
@@ -130,6 +131,8 @@ function boot(): void {
 
   const bonesToggleBtn = document.getElementById('bones-toggle-btn') as HTMLButtonElement;
   const scaleRefBtn = document.getElementById('scale-ref-btn') as HTMLButtonElement | null;
+  const fxToggleBtn = document.getElementById('fx-toggle-btn') as HTMLButtonElement | null;
+  const fxPresetSelect = document.getElementById('fx-preset-select') as HTMLSelectElement | null;
   const animBarHost = document.getElementById('anim-bar-host') as HTMLElement;
   const panelsHost = document.getElementById('panels-host') as HTMLElement;
 
@@ -138,6 +141,7 @@ function boot(): void {
   let followAgent = true;
   let showBones = false;
   let showScaleRef = false;
+  let showEffects = true;
   let loadSeq = 0;
   let toastTimer: number | null = null;
 
@@ -242,6 +246,47 @@ function boot(): void {
     });
   }
 
+  if (fxToggleBtn) {
+    fxToggleBtn.addEventListener('click', () => {
+      showEffects = !showEffects;
+      fxToggleBtn.setAttribute('aria-pressed', String(showEffects));
+      viewport.setShowEffects(showEffects);
+    });
+  }
+
+  const populateEffectStyles = (rig: ResolvedRig | null): void => {
+    if (!fxPresetSelect) return;
+    fxPresetSelect.innerHTML = '';
+    const autoLabel = rig
+      ? `FX: Auto (${rig.meta.effectStyle ?? (rig.effects.length > 0 ? 'custom' : 'none')})`
+      : 'FX: Auto';
+    const defOpt = document.createElement('option');
+    defOpt.value = '';
+    defOpt.textContent = autoLabel;
+    fxPresetSelect.appendChild(defOpt);
+    for (const style of listEffectStyles()) {
+      const opt = document.createElement('option');
+      opt.value = style;
+      opt.textContent = `FX: ${style}`;
+      fxPresetSelect.appendChild(opt);
+    }
+    fxPresetSelect.disabled = !rig;
+    fxPresetSelect.value = '';
+    viewport.setEffectStyle(undefined);
+  };
+
+  if (fxPresetSelect) {
+    fxPresetSelect.addEventListener('change', () => {
+      const style = fxPresetSelect.value || undefined;
+      viewport.setEffectStyle(style);
+      if (!showEffects) {
+        showEffects = true;
+        fxToggleBtn?.setAttribute('aria-pressed', 'true');
+        viewport.setShowEffects(true);
+      }
+    });
+  }
+
   const populateProjectSelect = (projects: ProjectSummary[]): void => {
     projectSelect.innerHTML = '';
     if (projects.length === 0) {
@@ -312,6 +357,7 @@ function boot(): void {
       }
 
       viewport.setRig(resolved, { preserveCamera: preserveCamera && isSameProject });
+      populateEffectStyles(resolved);
       if (changedParts.length > 0) {
         viewport.flashParts(changedParts, 1500);
       }

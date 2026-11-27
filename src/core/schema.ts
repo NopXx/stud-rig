@@ -14,6 +14,7 @@ export type RigPreset = z.infer<typeof zRigPreset>;
 export const zStyleId = z.string().min(1);
 export type AttackStyle = string;
 export type MoveStyle = string;
+export type EffectStyle = string;
 
 /** Optional inline custom style overrides defined directly inside a rig spec. */
 export const zCustomMoveParams = z.object({
@@ -40,9 +41,41 @@ export const zCustomAttackParams = z.object({
 });
 export type CustomAttackParams = z.infer<typeof zCustomAttackParams>;
 
+export const zCustomEffectParams = z.object({
+  colors: z.array(z.string().min(1)).min(1).optional(),
+  rainbow: z.boolean().optional(),
+  particleShape: z.enum([
+    'sparkle',
+    'star',
+    'orb',
+    'shard',
+    'flame',
+    'smoke',
+    'ring',
+    'lightning',
+  ]).optional(),
+  particleRate: z.number().min(0).max(200).optional(),
+  particleSize: z.number().positive().max(4).optional(),
+  particleSpeed: z.number().min(0).max(20).optional(),
+  groundAura: z.boolean().optional(),
+  groundRadius: z.number().positive().max(20).optional(),
+  groundSpeed: z.number().min(-10).max(10).optional(),
+  orbitRing: z.boolean().optional(),
+  orbitShape: z.enum(['shard', 'orb', 'ring']).optional(),
+  orbitCount: z.number().int().min(2).max(16).optional(),
+  orbitSpeed: z.number().min(-10).max(10).optional(),
+  orbitTilt: z.number().min(-90).max(90).optional(),
+  trail: z.boolean().optional(),
+  highlight: z.boolean().optional(),
+  lightBrightness: z.number().min(0).max(20).optional(),
+  lightRange: z.number().positive().max(60).optional(),
+});
+export type CustomEffectParams = z.infer<typeof zCustomEffectParams>;
+
 export const zRigStyles = z.object({
   move: zCustomMoveParams.optional(),
   attack: zCustomAttackParams.optional(),
+  effect: zCustomEffectParams.optional(),
 });
 export type RigStyles = z.infer<typeof zRigStyles>;
 
@@ -99,6 +132,96 @@ export const zRigPart = z.object({
 });
 export type RigPart = z.infer<typeof zRigPart>;
 
+export const zEffectPointLight = z.object({
+  type: z.literal('PointLight'),
+  name: z.string().min(1),
+  part: z.string().min(1),
+  color: z.string().min(1),
+  brightness: z.number().min(0).max(20).default(1.5),
+  range: z.number().positive().max(60).default(8),
+  offset: zVec3.default([0, 0, 0]),
+});
+
+export const zParticleShape = z.enum([
+  'sparkle',
+  'star',
+  'orb',
+  'shard',
+  'flame',
+  'smoke',
+  'ring',
+  'lightning',
+]);
+export type ParticleShape = z.infer<typeof zParticleShape>;
+
+export const zEffectParticleEmitter = z.object({
+  type: z.literal('ParticleEmitter'),
+  name: z.string().min(1),
+  part: z.string().min(1),
+  colors: z.array(z.string().min(1)).min(1),
+  rate: z.number().positive().max(200).default(20),
+  size: z.number().positive().max(4).default(0.2),
+  speed: z.number().min(0).max(20).default(1.2),
+  lifetime: z.number().positive().max(10).default(1.2),
+  spread: z.number().min(0).max(180).default(45),
+  shape: zParticleShape.default('sparkle'),
+  offset: zVec3.default([0, 0, 0]),
+  gravity: z.number().min(-20).max(20).default(0.5),
+});
+
+export const zEffectTrail = z.object({
+  type: z.literal('Trail'),
+  name: z.string().min(1),
+  part: z.string().min(1),
+  colors: z.array(z.string().min(1)).min(1),
+  width: z.number().positive().max(4).default(0.35),
+  lifetime: z.number().positive().max(5).default(0.45),
+  offsetA: zVec3.default([0, 0.18, 0]),
+  offsetB: zVec3.default([0, -0.18, 0]),
+});
+
+export const zEffectHighlight = z.object({
+  type: z.literal('Highlight'),
+  name: z.string().min(1),
+  outlineColor: z.string().min(1),
+  fillColor: z.string().min(1).optional(),
+  fillTransparency: z.number().min(0).max(1).default(0.85),
+  outlineTransparency: z.number().min(0).max(1).default(0.15),
+  rainbow: z.boolean().default(false),
+});
+
+export const zEffectGroundAura = z.object({
+  type: z.literal('GroundAura'),
+  name: z.string().min(1),
+  colors: z.array(z.string().min(1)).min(1),
+  radius: z.number().positive().max(20).default(2.6),
+  speed: z.number().min(-10).max(10).default(1.0),
+  rainbow: z.boolean().default(false),
+});
+
+export const zEffectOrbitRing = z.object({
+  type: z.literal('OrbitRing'),
+  name: z.string().min(1),
+  part: z.string().min(1),
+  colors: z.array(z.string().min(1)).min(1),
+  radius: z.number().positive().max(12).default(2.1),
+  count: z.number().int().min(2).max(16).default(6),
+  speed: z.number().min(-10).max(10).default(1.4),
+  tilt: z.number().min(-90).max(90).default(18),
+  shape: z.enum(['shard', 'orb', 'ring']).default('shard'),
+  rainbow: z.boolean().default(false),
+});
+
+export const zRigEffect = z.discriminatedUnion('type', [
+  zEffectPointLight,
+  zEffectParticleEmitter,
+  zEffectTrail,
+  zEffectHighlight,
+  zEffectGroundAura,
+  zEffectOrbitRing,
+]);
+export type RigEffect = z.infer<typeof zRigEffect>;
+
 export const zRigSpec = z.object({
   version: z.literal(1).default(1),
   meta: z.object({
@@ -109,12 +232,14 @@ export const zRigSpec = z.object({
     symmetric: z.boolean().default(true),
     moveStyle: zStyleId.optional(),
     attackStyle: zStyleId.optional(),
+    effectStyle: zStyleId.optional(),
   }),
   styles: zRigStyles.optional(),
   clips: z.record(z.string().min(1), zKeyframeClip).optional(),
   palette: z.record(z.string().min(1), z.string().regex(/^#[0-9a-fA-F]{6}$/)).default({}),
   bones: z.array(zRigBone).min(1),
   parts: z.array(zRigPart).default([]),
+  effects: z.array(zRigEffect).default([]),
 });
 export type RigSpec = z.infer<typeof zRigSpec>;
 

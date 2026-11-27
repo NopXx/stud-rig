@@ -245,22 +245,87 @@ export function exportLuau(spec: RigSpec, opts: ExportLuauOptions = {}): string 
       }
     }
 
+    const effectTargetParts = new Set<string>(
+      plan.rig.effects
+        .filter((fx): fx is Extract<typeof fx, { part: string }> => 'part' in fx)
+        .map((fx) => fx.part),
+    );
+
     for (const partName of bone.parts) {
       if (partName === bone.primaryPart) continue;
       const childPart = plan.partByName.get(partName);
       if (!childPart) continue;
-      bodyLines.push(`\tB.weld(${primaryVar}, ${partCallExpr(childPart, colorExprFor(childPart))})`);
+      if (effectTargetParts.has(partName)) {
+        const childVar = makeUniqueIdent(partName, usedIdents, true);
+        partVarByName.set(partName, childVar);
+        bodyLines.push(`\tlocal ${childVar} = ${partCallExpr(childPart, colorExprFor(childPart))}`);
+        bodyLines.push(`\tB.weld(${primaryVar}, ${childVar})`);
+      } else {
+        bodyLines.push(`\tB.weld(${primaryVar}, ${partCallExpr(childPart, colorExprFor(childPart))})`);
+      }
     }
   }
 
   const finishVar = plan.modelPrimaryPart
     ? partVarByName.get(plan.modelPrimaryPart.name)
     : undefined;
-  bodyLines.push('');
-  if (finishVar) {
-    bodyLines.push(`\treturn B.finish(${finishVar})`);
+
+  if (plan.rig.effects.length > 0 && finishVar) {
+    bodyLines.push('');
+    bodyLines.push('\t-- Effects');
+    bodyLines.push(`\tlocal rig = B.finish(${finishVar})`);
+    for (const fx of plan.rig.effects) {
+      if (fx.type === 'PointLight') {
+        const target = partVarByName.get(fx.part) ?? finishVar;
+        const [r, g, b] = parseHexRgb(fx.colorHex);
+        bodyLines.push(`\tdo local l = Instance.new("PointLight"); l.Name = ${quoteLuau(fx.name)}; l.Color = rgb(${r}, ${g}, ${b}); l.Brightness = ${fmtNum(fx.brightness)}; l.Range = ${fmtNum(fx.range)}; l.Parent = ${target} end`);
+      } else if (fx.type === 'ParticleEmitter') {
+        const target = partVarByName.get(fx.part) ?? finishVar;
+        const kps = fx.colorHexes.map((hex, i) => {
+          const [r, g, b] = parseHexRgb(hex);
+          const t = fx.colorHexes.length === 1 ? 0 : i / (fx.colorHexes.length - 1);
+          return `ColorSequenceKeypoint.new(${fmtNum(t)}, rgb(${r}, ${g}, ${b}))`;
+        });
+        if (kps.length === 1) kps.push(kps[0].replace('(0,', '(1,'));
+        bodyLines.push(`\tdo local e = Instance.new("ParticleEmitter"); e.Name = ${quoteLuau(fx.name)}; e.Color = ColorSequence.new({ ${kps.join(', ')} }); e.Rate = ${fmtNum(fx.rate)}; e.Size = NumberSequence.new(${fmtNum(fx.size)}, 0); e.Speed = NumberRange.new(${fmtNum(fx.speed * 0.7)}, ${fmtNum(fx.speed * 1.3)}); e.Lifetime = NumberRange.new(${fmtNum(fx.lifetime * 0.75)}, ${fmtNum(fx.lifetime * 1.25)}); e.LightEmission = 0.8; e.Parent = ${target} end`);
+      } else if (fx.type === 'Trail') {
+        const target = partVarByName.get(fx.part) ?? finishVar;
+        const kps = fx.colorHexes.map((hex, i) => {
+          const [r, g, b] = parseHexRgb(hex);
+          const t = fx.colorHexes.length === 1 ? 0 : i / (fx.colorHexes.length - 1);
+          return `ColorSequenceKeypoint.new(${fmtNum(t)}, rgb(${r}, ${g}, ${b}))`;
+        });
+        if (kps.length === 1) kps.push(kps[0].replace('(0,', '(1,'));
+        bodyLines.push(`\tdo local a0 = Instance.new("Attachment"); a0.Name = ${quoteLuau(`${fx.name}_A`)}; a0.Position = ${vec3Expr(fx.offsetA)}; a0.Parent = ${target}; local a1 = Instance.new("Attachment"); a1.Name = ${quoteLuau(`${fx.name}_B`)}; a1.Position = ${vec3Expr(fx.offsetB)}; a1.Parent = ${target}; local tr = Instance.new("Trail"); tr.Name = ${quoteLuau(fx.name)}; tr.Attachment0 = a0; tr.Attachment1 = a1; tr.Color = ColorSequence.new({ ${kps.join(', ')} }); tr.Lifetime = ${fmtNum(fx.lifetime)}; tr.LightEmission = 0.75; tr.Parent = ${target} end`);
+      } else if (fx.type === 'Highlight') {
+        const [or, og, ob] = parseHexRgb(fx.outlineColorHex);
+        const [fr, fg, fb] = parseHexRgb(fx.fillColorHex);
+        bodyLines.push(`\tdo local h = Instance.new("Highlight"); h.Name = ${quoteLuau(fx.name)}; h.OutlineColor = rgb(${or}, ${og}, ${ob}); h.FillColor = rgb(${fr}, ${fg}, ${fb}); h.FillTransparency = ${fmtNum(fx.fillTransparency)}; h.OutlineTransparency = ${fmtNum(fx.outlineTransparency)}; h.Parent = rig end`);
+      } else if (fx.type === 'GroundAura') {
+        const [r, g, b] = parseHexRgb(fx.colorHexes[0] ?? '#ffffff');
+        const diam = fmtNum(fx.radius * 2);
+        bodyLines.push(`\tdo local p = Instance.new("Part"); p.Name = ${quoteLuau(fx.name)}; p.Shape = Enum.PartType.Cylinder; p.Material = Enum.Material.Neon; p.Color = rgb(${r}, ${g}, ${b}); p.Transparency = 0.55; p.Size = V(0.06, ${diam}, ${diam}); p.CFrame = C(0, 0.04, 0) * CFrame.Angles(0, 0, math.rad(90)); p.CanCollide = false; p.CastShadow = false; p.Massless = true; p.Parent = rig; local w = Instance.new("WeldConstraint"); w.Part0 = ${finishVar}; w.Part1 = p; w.Parent = p end`);
+      } else if (fx.type === 'OrbitRing') {
+        const target = partVarByName.get(fx.part) ?? finishVar;
+        const shapeEnum = fx.shape === 'orb' ? 'Enum.PartType.Ball' : 'Enum.PartType.Block';
+        const itemSize = fmtNum(fx.shape === 'ring' ? 0.34 : 0.24);
+        const colorEntries = fx.colorHexes
+          .map((hex) => {
+            const [r, g, b] = parseHexRgb(hex);
+            return `rgb(${r}, ${g}, ${b})`;
+          })
+          .join(', ');
+        bodyLines.push(`\tdo local f = Instance.new("Folder"); f.Name = ${quoteLuau(fx.name)}; f.Parent = rig; local cols = { ${colorEntries} }; local tilt = math.rad(${fmtNum(fx.tilt)}); for i = 1, ${fx.count} do local a = ((i - 1) / ${fx.count}) * math.pi * 2; local lx, lz = math.cos(a) * ${fmtNum(fx.radius)}, math.sin(a) * ${fmtNum(fx.radius)}; local p = Instance.new("Part"); p.Name = ${quoteLuau(fx.name)} .. "_" .. i; p.Shape = ${shapeEnum}; p.Material = Enum.Material.Neon; p.Color = cols[((i - 1) % #cols) + 1]; p.Transparency = 0.2; p.Size = V(${itemSize}, ${itemSize}, ${itemSize}); p.CFrame = C(${target}.Position + V(lx * math.cos(tilt), lx * math.sin(tilt), lz)); p.CanCollide = false; p.CastShadow = false; p.Massless = true; p.Parent = f; local w = Instance.new("WeldConstraint"); w.Part0 = ${target}; w.Part1 = p; w.Parent = p end end`);
+      }
+    }
+    bodyLines.push('\treturn rig');
   } else {
-    bodyLines.push('\treturn nil :: any');
+    bodyLines.push('');
+    if (finishVar) {
+      bodyLines.push(`\treturn B.finish(${finishVar})`);
+    } else {
+      bodyLines.push('\treturn nil :: any');
+    }
   }
 
   const safeCommentName = plan.rig.meta.name.replace(/[\r\n]+/g, ' ');

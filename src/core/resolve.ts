@@ -1,11 +1,15 @@
+import { resolveEffectStyle } from './effects';
 import { eulerYXZToMat3, partAABB, type Mat3, type Vec3 } from './math';
 import type {
   AttackStyle,
+  EffectStyle,
   KeyframeClip,
   MoveStyle,
   PartMaterial,
   PartShape,
+  ParticleShape,
   RigBone,
+  RigEffect,
   RigPart,
   RigPreset,
   RigSpec,
@@ -48,6 +52,71 @@ export interface RigBounds {
   center: Vec3;
 }
 
+/** Resolved native Roblox effect with hex colors resolved from palette. */
+export type ResolvedEffect =
+  | {
+      type: 'PointLight';
+      name: string;
+      part: string;
+      colorHex: string;
+      brightness: number;
+      range: number;
+      offset: Vec3;
+    }
+  | {
+      type: 'ParticleEmitter';
+      name: string;
+      part: string;
+      colorHexes: string[];
+      rate: number;
+      size: number;
+      speed: number;
+      lifetime: number;
+      spread: number;
+      shape: ParticleShape;
+      offset: Vec3;
+      gravity: number;
+    }
+  | {
+      type: 'Trail';
+      name: string;
+      part: string;
+      colorHexes: string[];
+      width: number;
+      lifetime: number;
+      offsetA: Vec3;
+      offsetB: Vec3;
+    }
+  | {
+      type: 'Highlight';
+      name: string;
+      outlineColorHex: string;
+      fillColorHex: string;
+      fillTransparency: number;
+      outlineTransparency: number;
+      rainbow: boolean;
+    }
+  | {
+      type: 'GroundAura';
+      name: string;
+      colorHexes: string[];
+      radius: number;
+      speed: number;
+      rainbow: boolean;
+    }
+  | {
+      type: 'OrbitRing';
+      name: string;
+      part: string;
+      colorHexes: string[];
+      radius: number;
+      count: number;
+      speed: number;
+      tilt: number;
+      shape: 'shard' | 'orb' | 'ring';
+      rainbow: boolean;
+    };
+
 /** Complete resolved rig ready for viewport rendering, QA validation, and Luau export. */
 export interface ResolvedRig {
   version: 1;
@@ -59,12 +128,14 @@ export interface ResolvedRig {
     symmetric: boolean;
     moveStyle?: MoveStyle;
     attackStyle?: AttackStyle;
+    effectStyle?: EffectStyle;
   };
   styles?: RigStyles;
   clips?: Record<string, KeyframeClip>;
   palette: Record<string, string>;
   bones: ResolvedBone[];
   parts: ResolvedPart[];
+  effects: ResolvedEffect[];
   bounds: RigBounds;
 }
 
@@ -375,6 +446,91 @@ export function resolveRig(spec: RigSpec): ResolvedRig {
     return resolved;
   });
 
+  const bounds = computeRigBounds(resolvedParts);
+  const explicitEffects: ResolvedEffect[] = (spec.effects ?? []).map((fx: RigEffect): ResolvedEffect => {
+    if (fx.type === 'PointLight') {
+      return {
+        type: 'PointLight',
+        name: fx.name,
+        part: fx.part,
+        colorHex: resolveColorHex(fx.color, spec.palette),
+        brightness: fx.brightness,
+        range: fx.range,
+        offset: [fx.offset[0], fx.offset[1], fx.offset[2]],
+      };
+    }
+    if (fx.type === 'ParticleEmitter') {
+      return {
+        type: 'ParticleEmitter',
+        name: fx.name,
+        part: fx.part,
+        colorHexes: fx.colors.map((c) => resolveColorHex(c, spec.palette)),
+        rate: fx.rate,
+        size: fx.size,
+        speed: fx.speed,
+        lifetime: fx.lifetime,
+        spread: fx.spread,
+        shape: fx.shape,
+        offset: [fx.offset[0], fx.offset[1], fx.offset[2]],
+        gravity: fx.gravity,
+      };
+    }
+    if (fx.type === 'Trail') {
+      return {
+        type: 'Trail',
+        name: fx.name,
+        part: fx.part,
+        colorHexes: fx.colors.map((c) => resolveColorHex(c, spec.palette)),
+        width: fx.width,
+        lifetime: fx.lifetime,
+        offsetA: [fx.offsetA[0], fx.offsetA[1], fx.offsetA[2]],
+        offsetB: [fx.offsetB[0], fx.offsetB[1], fx.offsetB[2]],
+      };
+    }
+    if (fx.type === 'GroundAura') {
+      return {
+        type: 'GroundAura',
+        name: fx.name,
+        colorHexes: fx.colors.map((c) => resolveColorHex(c, spec.palette)),
+        radius: fx.radius,
+        speed: fx.speed,
+        rainbow: fx.rainbow,
+      };
+    }
+    if (fx.type === 'OrbitRing') {
+      return {
+        type: 'OrbitRing',
+        name: fx.name,
+        part: fx.part,
+        colorHexes: fx.colors.map((c) => resolveColorHex(c, spec.palette)),
+        radius: fx.radius,
+        count: fx.count,
+        speed: fx.speed,
+        tilt: fx.tilt,
+        shape: fx.shape,
+        rainbow: fx.rainbow,
+      };
+    }
+    const outlineHex = resolveColorHex(fx.outlineColor, spec.palette);
+    return {
+      type: 'Highlight',
+      name: fx.name,
+      outlineColorHex: outlineHex,
+      fillColorHex: fx.fillColor ? resolveColorHex(fx.fillColor, spec.palette) : outlineHex,
+      fillTransparency: fx.fillTransparency,
+      outlineTransparency: fx.outlineTransparency,
+      rainbow: fx.rainbow,
+    };
+  });
+
+  const resolvedEffects = resolveEffectStyle(spec.meta.effectStyle, explicitEffects, {
+    bones: resolvedBones,
+    parts: resolvedParts,
+    bounds,
+    palette: spec.palette,
+    custom: spec.styles?.effect,
+  });
+
   return {
     version: spec.version,
     meta: { ...spec.meta },
@@ -383,6 +539,7 @@ export function resolveRig(spec: RigSpec): ResolvedRig {
     palette: { ...spec.palette },
     bones: resolvedBones,
     parts: resolvedParts,
-    bounds: computeRigBounds(resolvedParts),
+    effects: resolvedEffects,
+    bounds,
   };
 }

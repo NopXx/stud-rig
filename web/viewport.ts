@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { PosedPart, RigPose } from '../src/core/anim';
 import { eulerYXZToMat3, mat3Mul, mat3MulVec, type Mat3, type Vec3 } from '../src/core/math';
 import type { ResolvedBone, ResolvedPart, ResolvedRig, RigBounds } from '../src/core/resolve';
+import { createEffectsController } from './effects';
 
 export const CAMERA_PRESETS = ['3/4', 'front', 'side', 'back', 'top'] as const;
 export type CameraPreset = (typeof CAMERA_PRESETS)[number];
@@ -428,6 +429,8 @@ export interface ViewportController {
   setCameraPreset: (preset: CameraPreset) => void;
   setShowBones: (show: boolean) => void;
   setShowScaleRef: (show: boolean) => void;
+  setShowEffects: (show: boolean) => void;
+  setEffectStyle: (style: string | undefined) => void;
   setSelectedPart: (partName: string | null) => void;
   setSelectedBone: (boneName: string | null) => void;
   resize: () => void;
@@ -484,6 +487,8 @@ export function createViewport(
 
   const gripMarker = createGripMarkerGroup();
   scene.add(gripMarker.group);
+
+  const effectsCtrl = createEffectsController(scene);
 
   const colorSchemeMql = window.matchMedia('(prefers-color-scheme: dark)');
   const applyThemeColors = (isDark: boolean): void => {
@@ -744,6 +749,12 @@ export function createViewport(
     scaleRef.group.position.set(scaleX, 0, 0);
     gripMarker.group.visible = rig.meta.preset === 'weapon';
 
+    const meshesByPart = new Map<string, THREE.Mesh>();
+    for (const [name, entry] of partEntries) {
+      meshesByPart.set(name, entry.mesh);
+    }
+    effectsCtrl.setRig(rig, meshesByPart);
+
     refreshSelectionHighlight();
     if (!opts.preserveCamera) {
       setCameraPreset('3/4');
@@ -825,10 +836,14 @@ export function createViewport(
 
   let rafId = 0;
   let disposed = false;
+  let lastFrameTime = performance.now();
+  const startTime = lastFrameTime;
   const renderLoop = (): void => {
     if (disposed) return;
+    const now = performance.now();
+    const dt = (now - lastFrameTime) / 1000;
+    lastFrameTime = now;
     if (flashExpiries.size > 0) {
-      const now = performance.now();
       let expired = false;
       for (const [name, until] of flashExpiries) {
         if (until <= now) {
@@ -840,6 +855,7 @@ export function createViewport(
         refreshSelectionHighlight();
       }
     }
+    effectsCtrl.update(dt, (now - startTime) / 1000);
     controls.update();
     renderer.render(scene, camera);
     rafId = window.requestAnimationFrame(renderLoop);
@@ -856,6 +872,12 @@ export function createViewport(
     },
     setShowScaleRef: (show: boolean) => {
       scaleRef.group.visible = show;
+    },
+    setShowEffects: (show: boolean) => {
+      effectsCtrl.setVisible(show);
+    },
+    setEffectStyle: (style: string | undefined) => {
+      effectsCtrl.setEffectStyle(style);
     },
     setSelectedPart: (partName: string | null) => {
       selectedPartName = partName;
@@ -887,6 +909,7 @@ export function createViewport(
       frontIndicator.dispose();
       scaleRef.dispose();
       gripMarker.dispose();
+      effectsCtrl.dispose();
       if (gridHelper) gridHelper.dispose();
       outlineMat.dispose();
       flashOutlineMat.dispose();
