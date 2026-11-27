@@ -1,11 +1,11 @@
 ---
 name: stud-rig
-description: Build Roblox Style L (tiered voxel-plush + stud + Motor6D rigged) 3D models from a text idea or optional reference image, test NodeAnim animations, and export .rbxmx + RigBuilder Luau.
+description: Build Roblox blocky stud + Motor6D rigged (tiered voxel-plush) 3D models from a text idea or optional reference image, test NodeAnim animations, and export .rbxmx + RigBuilder Luau.
 ---
 
-# `stud-rig` — Style L Creature & Prop Modeling Guide
+# `stud-rig` — Blocky Stud Creature, Weapon & Prop Modeling Guide
 
-Use `stud-rig` MCP tools (or CLI) to build clean, Roblox-native Style L rigs (`+Y` up, `-Z` forward, `+X` right, feet grounded at `Y = 0`, `1 unit = 1 stud`) ready for `NodeAnim` and Roblox Studio.
+Use `stud-rig` MCP tools (or CLI) to build clean, Roblox-native blocky stud rigs (`+Y` up, `-Z` forward, `+X` right, feet grounded at `Y = 0`, `1 unit = 1 stud`) ready for `NodeAnim` and Roblox Studio.
 
 ## Coordinate & Hierarchy Rules
 - **Orientation:** Model faces `-Z`; model's right side is `+X`; symmetric rigs sit centered at `X = 0`; lowest geometry rests at `Y = 0` (tolerance `±0.05`).
@@ -38,8 +38,8 @@ Define a cohesive `palette` (`BASE`, `BASE_L`, `BASE_D`, `ACCENT`, `EYE`, `EYE_R
 - Call `rig_render(view="sheet", size=512)` to inspect `3/4 FRONT`, `FRONT`, `SIDE`, and `BACK`.
 - Verify silhouette proportions, head-to-body ratio, leg stance width, and front-to-back spacing before adding micro-details.
 
-### 4. Style L Tiered Voxel-Plush Detail Pass (`rig_patch`)
-Transform the blocky blockout into a charming Style L voxel-plush model using atomic `rig_patch` batches (`setPalette`, `setBone`, `addPart`, `updatePart`, `deletePart`, `undo`):
+### 4. Tiered Voxel-Plush Detail Pass (`rig_patch`)
+Transform the blocky blockout into a charming tiered voxel-plush model using atomic `rig_patch` batches (`setPalette`, `setBone`, `addPart`, `updatePart`, `deletePart`, `undo`):
 - **Tiered rounding (no raw single-box silhouettes):** Step inward by `0.15–0.35` studs on top, bottom, flanks, rump, chest, and face (`BackMid`, `BackCrown`, `Belly`, `BellyLow`, `FlankR`, `FlankOuterR`, `Rump`, `RumpCap`, `FaceFront`, `Forehead`, `Chin`, `CheekPuffR`).
 - **Stud discipline:** Set `studs: true` on broad structural top volumes (`Body`, `BackMid`, `BackCrown`, `Head`, `Forehead`, `TailTop`) and `studs: false` (`SmoothPlastic`) on eyes, noses, cheeks, paws, toes, collars, and delicate props.
 - **Depth-staggered face (zero Z-fighting):** Offset overlapping facial layers forward in `-Z` by `0.02–0.05` studs so coplanar faces never overlap:

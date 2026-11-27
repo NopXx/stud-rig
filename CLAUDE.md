@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-`stud-rig` is a standalone TypeScript/Three.js toolkit and MCP server for building **Roblox Style L** (tiered voxel-plush + top-stud + `Motor6D` rigged) 3D models and exporting them to `.rbxmx` and `RigBuilder.luau`.
+`stud-rig` is a standalone TypeScript/Three.js toolkit and MCP server for building **Roblox blocky stud + `Motor6D` rigged** (tiered voxel-plush) 3D models and exporting them to `.rbxmx` and `RigBuilder.luau`.
 
 ## Key Commands
 

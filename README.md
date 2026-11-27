@@ -2,7 +2,7 @@
 
 # stud-rig
 
-**Build, animate, and export Roblox Style L (blocky stud + `Motor6D`) 3D rigs from a prompt — live in your browser.**
+**Build, animate, and export blocky stud + `Motor6D` Roblox 3D rigs from a prompt — live in your browser.**
 
 <p align="center">
   <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-%3E%3D20-339933.svg?logo=node.js&logoColor=white" height="20" alt="Node.js >= 20" /></a>
@@ -130,7 +130,7 @@ Optional environment variables:
 
 Once connected, prompt your agent:
 
-> *"Build a Style L Pancake Tortoise about 2.8 studs tall using stud-rig."*
+> *"Build a blocky stud Pancake Tortoise about 2.8 studs tall using stud-rig."*
 
 The agent opens a project, shares the live `previewUrl`, builds incrementally with live notes, renders 4-view + `Gallop` checks, and exports `.rbxmx` + `.luau`.
 
@@ -190,7 +190,7 @@ stud-rig/
 ├── web/                     # Vite + Three.js 3D Preview UI (Follow Agent, 5u Ref, Grip Ring)
 ├── luau/RigBuilder.luau     # Reusable Roblox Studio ModuleScript + validate()
 ├── skills/stud-rig/SKILL.md # AI agent modeling guide
-├── examples/butter_bunny/   # Bundled 104-part Style L creature rig
+├── examples/butter_bunny/   # Bundled 104-part blocky stud creature rig
 └── tests/                   # Vitest unit & integration test suite
 ```
 
